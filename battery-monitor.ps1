@@ -19,6 +19,9 @@
 # -BuildCalibration <csv> (builds a calibration file from a recorded discharge, written next to the script), with
 # -ChargeLog <csv> (the charge that followed that discharge's cut: full-battery voltage, charge efficiency, charge profile);
 # -ChargeLog <csv> -RunDate yyyy-MM-dd alone adds that charge's profile to the history entry of that date, then combines.
+# The <csv> of -Replay, -BuildCalibration and -ChargeLog comes from an external logger that polls the laptop: columns time
+# (HH:mm:ss, the logger's clock), time_laptop ("unreachable" when the laptop did not answer), voltage_mV, discharge_mW,
+# charge_mW.
 # -Tray starts with the window hidden in the notification area (used by the logon shortcut of the installer).
 param([switch]$Once, [switch]$PowerDump, [switch]$UiTest, [Alias('Tray')][switch]$StartInTray, [string]$Replay, [string]$BuildCalibration, [string]$ChargeLog, [string]$RunDate, [ValidateSet('', 'en', 'fr')][string]$Lang = '')
 
@@ -794,8 +797,8 @@ function HealthJudged([string]$key, [double]$v, [double]$good, [double]$fair, [s
   $g = if ($v -ge $good) { 0 } elseif ($v -ge $fair) { 1 } else { 2 }; if ($g -gt $script:hGrade) { $script:hGrade = $g }
   $script:hLines.Add('   ' + (L $key (100 * $v) (L ('h_' + $gw + $g)))); $script:hLines.Add('      ' + (L ($key + '_ok')))
 }
-# A charge recorded by the logger script (time_matoux, voltage_mV, charge_mW): T, V, Pc.
-function ChargeCsv($file) { @(Import-Csv $file | Where-Object { $_.voltage_mV } | ForEach-Object { (New-Object PSObject -Property @{ T = [datetime]::ParseExact($_.time_matoux, 'HH:mm:ss', $null); V = [double]$_.voltage_mV / 1000; Pc = [double]$_.charge_mW / 1000 }) }) }
+# A charge recorded by an external logger (CSV columns time, voltage_mV, charge_mW): T, V, Pc.
+function ChargeCsv($file) { @(Import-Csv $file | Where-Object { $_.voltage_mV } | ForEach-Object { (New-Object PSObject -Property @{ T = [datetime]::ParseExact($_.time, 'HH:mm:ss', $null); V = [double]$_.voltage_mV / 1000; Pc = [double]$_.charge_mW / 1000 }) }) }
 
 # ---------------------------------------------------------------- estimate
 $script:hist = New-Object System.Collections.Generic.List[object]
@@ -1062,7 +1065,7 @@ function BatteryCycles { try { $n = [int](Get-WmiObject -Namespace root\wmi -Cla
 # ---------------------------------------------------------------- command-line modes
 if ($PowerDump) { $all = PowerReadAll; foreach ($s in $Settings) { '{0,-14} AC {1,6}  DC {2,6}   {3}' -f $s.Set, $all[$s.Set].AC, $all[$s.Set].DC, (L $s.Key) }; exit }
 if ($BuildCalibration) {
-  $pts = @(Import-Csv $BuildCalibration | Where-Object { $_.voltage_mV -and $_.time_legion -ne 'unreachable' } | ForEach-Object { (New-Object PSObject -Property @{ T = [datetime]::ParseExact($_.time_matoux, 'HH:mm:ss', $null); V = [double]$_.voltage_mV / 1000; Pd = [double]$_.discharge_mW / 1000 }) })
+  $pts = @(Import-Csv $BuildCalibration | Where-Object { $_.voltage_mV -and $_.time_laptop -ne 'unreachable' } | ForEach-Object { (New-Object PSObject -Property @{ T = [datetime]::ParseExact($_.time, 'HH:mm:ss', $null); V = [double]$_.voltage_mV / 1000; Pd = [double]$_.discharge_mW / 1000 }) })
   $cal = BuildCurve $pts; if ($BuildCalibration -match '(\d{4})(\d{2})(\d{2})') { $cal.date = '{0}-{1}-{2}' -f $matches[1], $matches[2], $matches[3] }
   if ($ChargeLog) {
     # The charge right after the cut: full voltage = first reading once the charger stopped; efficiency = energy the
@@ -1085,9 +1088,9 @@ if ($ChargeLog -and $RunDate) {
   'charge profile added to {0}: {1}' -f $RunDate, (($prof | ForEach-Object { Inv '{0:N1}' $_ }) -join ' '); exit
 }
 if ($Replay) {
-  $cal = LoadCalibration; $rows = @(Import-Csv $Replay | Where-Object { $_.voltage_mV -and $_.time_legion -ne 'unreachable' }); $k = 0
+  $cal = LoadCalibration; $rows = @(Import-Csv $Replay | Where-Object { $_.voltage_mV -and $_.time_laptop -ne 'unreachable' }); $k = 0
   foreach ($row in $rows) {
-    Remember ((New-Object PSObject -Property @{ T = [datetime]::ParseExact($row.time_matoux, 'HH:mm:ss', $null); V = [double]$row.voltage_mV / 1000; Pd = [double]$row.discharge_mW / 1000; Pc = 0; Ac = $false; Dis = $true })); $k++
+    Remember ((New-Object PSObject -Property @{ T = [datetime]::ParseExact($row.time, 'HH:mm:ss', $null); V = [double]$row.voltage_mV / 1000; Pd = [double]$row.discharge_mW / 1000; Pc = 0; Ac = $false; Dis = $true })); $k++
     if ($k % 5 -eq 0 -or $k -eq $rows.Count) { $e = Estimate $cal; '{0}  {1:N2} V ({2:N2})  ~{3,4:N1} Wh {4,3:N0} %  {5,-9}  {6}  {7}' -f $e.Now.ToString('HH:mm'), $e.Vs, $e.Veq, $e.Wh, $e.Pct, (Fmt $e.Min), $e.Cut.ToString('HH:mm'), $e.Advice }
   }
   exit
