@@ -211,7 +211,7 @@ $Text = @{
   upd_never = 'Updates: not checked yet'; upd_checking = 'Checking for updates...'; upd_latest = 'Up to date: v{0} is the latest (checked {1})'
   upd_avail = 'Version v{0} is available'; upd_cal = 'Version v{0} is available: it installs after the calibration'
   upd_dev = 'Development build: the latest release is v{0}'; upd_err = 'Update check failed: {0}'; upd_dl = 'Downloading and installing v{0}...'
-  upd_fail = 'Update failed: {0}'; upd_done = 'Updated to v{0}'; upd_nopkg = 'no Windows package in this release'
+  upd_fail = 'Update failed: {0}'; upd_done = 'Updated to v{0}'; upd_nopkg = 'no Windows package in this release'; upd_nosums = 'no SHA256SUMS in this release'
   upd_nocheck = 'no newer version found, check first'; upd_badsum = 'the download does not match SHA256SUMS'; upd_badpkg = 'the package is not the expected version'
  }
  fr = @{
@@ -293,7 +293,7 @@ $Text = @{
   upd_never = 'Mises à jour : pas encore vérifié'; upd_checking = 'Recherche de mise à jour...'; upd_latest = 'À jour : v{0} est la dernière (vérifié {1})'
   upd_avail = 'La version v{0} est disponible'; upd_cal = 'La version v{0} est disponible : elle s''installera après l''étalonnage'
   upd_dev = 'Version de développement : la dernière publiée est v{0}'; upd_err = 'Échec de la recherche de mise à jour : {0}'; upd_dl = 'Téléchargement et installation de v{0}...'
-  upd_fail = 'Échec de la mise à jour : {0}'; upd_done = 'Mis à jour en v{0}'; upd_nopkg = 'pas de paquet Windows dans cette version'
+  upd_fail = 'Échec de la mise à jour : {0}'; upd_done = 'Mis à jour en v{0}'; upd_nopkg = 'pas de paquet Windows dans cette version'; upd_nosums = 'pas de SHA256SUMS dans cette version'
   upd_nocheck = 'pas de version plus récente trouvée, vérifier d''abord'; upd_badsum = 'le téléchargement ne correspond pas à SHA256SUMS'; upd_badpkg = 'le paquet n''est pas la version attendue'
  }
 }
@@ -1111,7 +1111,7 @@ function UpdCheck {
     $r.tag = [string]$j.tag_name; if ($j.html_url) { $r.page = [string]$j.html_url }; if ($r.tag -match '^v(\d+)$') { $r.num = [int]$matches[1] }
     foreach ($a in @($j.assets)) { $nm = [string]$a.name
       if ($nm -match '^BatteryMonitor-win-(.+)\.zip$') { $r.version = $matches[1]; $r.zip = [string]$a.browser_download_url } elseif ($nm -eq 'SHA256SUMS') { $r.sums = [string]$a.browser_download_url } }
-    if (-not $r.num -or -not $r.zip -or -not $r.sums -or (VersionCount $r.version) -ne $r.num) { $r.error = $r.tag + ': ' + (L 'upd_nopkg') }
+    if (-not $r.num -or -not $r.zip -or (VersionCount $r.version) -ne $r.num) { $r.error = $r.tag + ': ' + (L 'upd_nopkg') } elseif (-not $r.sums) { $r.error = $r.tag + ': ' + (L 'upd_nosums') }
   } catch { $r.error = ErrText $_.Exception }
   WriteUpd $UpdFile $r
 }

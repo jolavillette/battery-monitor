@@ -130,7 +130,7 @@ let Texts: [String: [String: String]] = [
   "upd_latest": "Up to date: v{0} is the latest (checked {1})", "upd_avail": "Version v{0} is available",
   "upd_cal": "Version v{0} is available: it installs after the calibration", "upd_dev": "Development build: the latest release is v{0}",
   "upd_err": "Update check failed: {0}", "upd_dl": "Downloading and installing v{0}...", "upd_fail": "Update failed: {0}", "upd_done": "Updated to v{0}",
-  "upd_nopkg": "no Mac package in this release", "upd_badsum": "the download does not match SHA256SUMS",
+  "upd_nopkg": "no Mac package in this release", "upd_nosums": "no SHA256SUMS in this release", "upd_badsum": "the download does not match SHA256SUMS",
   "upd_badpkg": "the package is not the expected version", "upd_badjson": "unexpected answer from GitHub",
  ],
  "fr": [
@@ -189,7 +189,7 @@ let Texts: [String: [String: String]] = [
   "upd_latest": "À jour : v{0} est la dernière (vérifié {1})", "upd_avail": "La version v{0} est disponible",
   "upd_cal": "La version v{0} est disponible : elle s'installera après l'étalonnage", "upd_dev": "Version de développement : la dernière publiée est v{0}",
   "upd_err": "Échec de la recherche de mise à jour : {0}", "upd_dl": "Téléchargement et installation de v{0}...", "upd_fail": "Échec de la mise à jour : {0}",
-  "upd_done": "Mis à jour en v{0}", "upd_nopkg": "pas de paquet Mac dans cette version", "upd_badsum": "le téléchargement ne correspond pas à SHA256SUMS",
+  "upd_done": "Mis à jour en v{0}", "upd_nopkg": "pas de paquet Mac dans cette version", "upd_nosums": "pas de SHA256SUMS dans cette version", "upd_badsum": "le téléchargement ne correspond pas à SHA256SUMS",
   "upd_badpkg": "le paquet n'est pas la version attendue", "upd_badjson": "réponse inattendue de GitHub",
  ],
 ]
@@ -1211,7 +1211,7 @@ func updCheck() {
         if nm.hasPrefix("BatteryMonitor-mac-") && nm.hasSuffix(".dmg") { ver = String(nm.dropFirst(19).dropLast(4)); dmg = url } else if nm == "SHA256SUMS" { sums = url }
       }
       r["version"] = ver; r["dmg"] = dmg; r["sums"] = sums
-      if num == 0 || dmg.isEmpty || sums.isEmpty || versionCount(ver) != num { r["error"] = tag + ": " + L("upd_nopkg") }
+      if num == 0 || dmg.isEmpty || versionCount(ver) != num { r["error"] = tag + ": " + L("upd_nopkg") } else if sums.isEmpty { r["error"] = tag + ": " + L("upd_nosums") }
     } else { r["error"] = L("upd_badjson") }
     try? fm.createDirectory(atPath: UpdDir, withIntermediateDirectories: true); writeJsonDict(UpdFile, r); updInfo = r; updBusy = ""; updTick()
   }
