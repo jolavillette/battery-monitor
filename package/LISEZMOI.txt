@@ -1,0 +1,82 @@
+Moniteur de batterie
+====================
+
+Ce qu'il fait
+-------------
+Il affiche en continu la tension, l'intensité et la puissance de la batterie, l'énergie qui reste (Wh), le
+pourcentage de la capacité utile et l'autonomie. Il annonce l'heure à laquelle la batterie va couper, et une
+alarme prévient quelques minutes avant. Il est fait pour les portables dont le pourcentage affiché par Windows
+n'est pas fiable (batterie usée qui coupe à 15 % par exemple).
+
+Pour cela, il apprend la batterie : un étalonnage (bouton « Étalonner... ») mesure une charge complète puis une
+décharge complète jusqu'à la coupure. Chaque nouvel étalonnage s'ajoute aux précédents et affine l'estimation.
+Avant le premier étalonnage, les chiffres viennent de la jauge de Windows.
+
+Compatibilité
+-------------
+Windows 7, 8.1, 10 et 11, 32 ou 64 bits ou ARM (il utilise Windows PowerShell, livré avec Windows : 2.0 sous
+Windows 7, 5.1 sous Windows 10 et 11). Rien d'autre à installer. Testé sur Windows 10 22H2, et avec le moteur
+PowerShell 2.0 de Windows 7 sur ce même portable. Pour Mac, un paquet à part (BatteryMonitor-mac). Pas de version Linux.
+Il faut un portable dont la batterie indique sa tension et sa puissance (presque tous). Sur un portable à deux
+batteries, seule la première est lue. Textes en français et en anglais.
+
+Installer
+---------
+1. Décompresse le fichier zip (clic droit > Extraire tout).
+2. Double-clique sur install.cmd. Si Windows affiche « Windows a protégé votre ordinateur », clique sur
+   « Informations complémentaires » puis « Exécuter quand même ».
+3. Réponds à la question sur le lancement à l'ouverture de session.
+Pas besoin de droits administrateur. Le programme va dans %LOCALAPPDATA%\Programs\BatteryMonitor, avec un raccourci
+dans le menu Démarrer et sur le bureau. Relancer install.cmd d'une version plus récente met à jour sans rien perdre.
+
+Utilisation
+-----------
+Réduire la fenêtre la met dans la barre des tâches ; un clic sur l'icône de batterie près de l'horloge (zone de
+notification) la range ou la rouvre. La croix ferme le moniteur. La fenêtre montre une batterie, avec un éclair quand
+le portable est sur secteur, la tension, le courant et la puissance, l'énergie restante et l'autonomie, puis l'heure
+de fin : « Pleine dans 1 h 20, à 15:30 » en charge, « Vide dans 2 h 10, à 17:05 » sur batterie. Sur secteur, Windows
+ne donne que la charge de la batterie, pas la consommation du portable : batterie pleine ou arrêtée au niveau choisi,
+la fenêtre montre sa tension et « batterie au repos ». « Détails » déplie le reste : étalonnage, réglages, et
+« Courbes... » (tension et puissance d'une journée ; tensions en décharge et en charge, puissance et courant de charge
+selon l'énergie dans la batterie, avec une courte explication sous chaque graphique).
+Batterie ménagée (portables Lenovo IdeaPad et Legion) : sur secteur, le moniteur peut arrêter la charge à 60, 70 ou
+80 % ; le portable marche sur le secteur et la batterie s'use moins vite (60 % est le mieux, 80 % un bon compromis qui
+laisse plus d'autonomie). Il le propose quand la batterie est restée pleine 2 heures sur secteur ; le réglage est dans
+Détails, avec « Charger à 100 % cette fois » avant de partir sur batterie. Il passe par le même pilote que Lenovo
+Vantage. Pour 70 et 80 %, c'est le moniteur qui arrête la charge : s'il est fermé, la batterie reste où elle est.
+Les autres portables n'ont pas ce réglage.
+Étalonnage : prévois quelques heures. Il suffit de suivre la fenêtre ; on peut l'interrompre à tout moment en la
+fermant. À la fin, laisse le portable recharger jusqu'au bout sans débrancher : cette recharge apprend le
+rendement et la durée de charge, d'où l'heure de fin affichée ensuite en charge. Une recharge partie de moins de 10 %
+et menée jusqu'au bout (ou jusqu'au niveau de la batterie ménagée) l'apprend aussi, sans nouvel étalonnage ; débranchée
+avant, elle apprend la partie déjà chargée. Tant que rien n'est appris, « Détails » le dit : sans étalonnage, ni durée
+de charge ni autonomie sur secteur.
+Chaque décharge sur batterie apprend aussi, même courte ou interrompue (un étalonnage annulé compris) : la
+résistance interne de la batterie et, une fois étalonné, l'énergie qu'elle donne vraiment entre deux tensions. Quand ces
+décharges couvrent ensemble au moins 30 % de la capacité, la capacité utile suit l'usure de la batterie, et « Détails »
+dit d'après combien de décharges. Une décharge à forte consommation, ou juste après une charge, n'apprend que la
+résistance. Le nouvel étalonnage n'est utile que pour remesurer la fin de la batterie.
+Une charge menée jusqu'au plein apprend aussi. Elle montre jusqu'où va la charge rapide : le chargeur garde son courant
+jusqu'à ce que la tension de la batterie atteigne sa limite, puis le courant baisse jusqu'à la fin. Plus la résistance
+interne est grande, plus ce moment arrive tôt : vers 70 à 85 % pour une batterie en bon état. Une fois le rendement de
+charge appris, elle contrôle aussi l'usure, à part des décharges : l'énergie mise, multipliée par le rendement,
+comparée à ce qui manquait au branchement d'après la tension. Ce contrôle demande une charge partie de 60 % ou moins,
+branchée après au moins 8 minutes sur batterie (30 juste après une charge), à consommation modérée. « Détails » dit
+alors d'après combien de décharges et de charges la capacité est corrigée.
+« Détails » indique aussi la santé de la batterie, d'après ces mesures : le rendement de charge (90 % et plus en bon
+état, il baisse avec l'usure), jusqu'où va la charge rapide, la résistance interne, et ce que la batterie dit
+d'elle-même quand elle le dit (capacité neuve ; les cycles, si Windows les indique). Chaque chiffre est jugé à côté de
+sa plage de bon état ; le verdict (bonne, fatiguée, usée) suit le plus mauvais. C'est une indication : sans la
+capacité de la batterie neuve, aucun pourcentage exact n'est possible. L'évolution de ces chiffres apparaît après un
+mois de mesures.
+Une charge arrêtée au niveau de la batterie ménagée n'atteint pas le plein : « Charger à 100 % cette fois » permet cet
+apprentissage.
+Si la charge de départ n'en finit pas, « Commencer maintenant » lance l'étalonnage sans attendre la batterie pleine.
+La fenêtre dit alors ce que ça change : capacité estimée d'après le pourcentage de Windows, niveaux au-dessus du point
+de départ non distingués, rendement de charge non appris. Un étalonnage complet plus tard corrige tout cela.
+
+Désinstaller
+------------
+La désinstallation remet la charge normale si la batterie était ménagée.
+Menu Démarrer > « Moniteur de batterie - désinstaller ». Les étalonnages restent dans %LOCALAPPDATA%\BatteryMonitor
+sauf si tu demandes de les effacer.

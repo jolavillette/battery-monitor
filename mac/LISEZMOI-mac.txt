@@ -1,0 +1,85 @@
+Moniteur de batterie pour Mac
+=============================
+
+Ce qu'il fait
+-------------
+Il affiche en continu la tension, l'intensité et la puissance de la batterie, l'énergie qui reste (Wh), le
+pourcentage de la capacité utile et l'autonomie. Il annonce l'heure à laquelle la batterie sera vide, et une alarme
+prévient quelques minutes avant. Batterie vide, macOS met le Mac en veille d'office : l'alarme laisse le temps de
+brancher le chargeur ou d'enregistrer son travail.
+
+Pour cela, il apprend la batterie : un étalonnage (bouton « Étalonner... ») mesure une charge complète puis une
+décharge complète jusqu'à cette mise en veille. Chaque nouvel étalonnage s'ajoute aux précédents et affine
+l'estimation. Avant le premier étalonnage, les chiffres viennent de la jauge de macOS.
+
+Compatibilité
+-------------
+macOS 10.15 (Catalina) ou plus récent, Mac à processeur Intel ou Apple. Rien d'autre à installer. Testé sur
+macOS 15 (MacBook Air à puce Apple). Textes en français et en anglais, selon la langue de macOS.
+
+Installer
+---------
+1. Double-clique sur le fichier dmg : une fenêtre s'ouvre avec « Moniteur de batterie » et le dossier Applications.
+2. Glisse « Moniteur de batterie » sur Applications, puis éjecte le disque « BatteryMonitor » (dans la barre latérale
+   du Finder).
+3. Ouvre-le. L'app n'est pas signée par un développeur enregistré chez Apple, donc macOS la bloque la première fois :
+   - macOS 15 et plus récent : macOS dit qu'il ne peut pas l'ouvrir. Clique sur « Terminé », puis va dans Réglages
+     Système > Confidentialité et sécurité, descends jusqu'au message sur « Moniteur de batterie » et clique sur
+     « Ouvrir quand même » (ton mot de passe est demandé).
+   - macOS 14 et plus ancien : clic droit (ou Ctrl-clic) sur l'app > Ouvrir, puis « Ouvrir » dans la fenêtre.
+   Ensuite, il s'ouvre normalement.
+4. Réponds à la question sur l'ouverture à chaque ouverture de session.
+Pas besoin de droits administrateur.
+Mettre à jour : quitte le moniteur (clic droit sur son icône dans la barre des menus > Quitter), puis remplace l'app
+dans Applications par la nouvelle. Les étalonnages sont gardés.
+
+Utilisation
+-----------
+Le moniteur vit dans la barre des menus, en haut de l'écran : une icône de batterie remplie au niveau, verte, orange
+ou rouge sur batterie, bleue en charge. Un clic sur l'icône affiche ou masque la fenêtre ; un clic droit ouvre le menu
+(Afficher, Quitter). Le bouton rouge de la fenêtre la range dans la barre des menus sans arrêter le moniteur ; le
+jaune (Cmd-M) la réduit dans le Dock, d'où un clic sur l'icône de la barre des menus la fait aussi revenir. La fenêtre
+montre une batterie, avec un éclair quand le Mac est sur secteur, la tension, le courant et la puissance, l'énergie
+restante et l'autonomie, puis l'heure de fin : « Pleine dans 1 h 20, à 15:30 » en charge, « Vide dans 2 h 10, à
+17:05 » sur batterie. La tension est toujours celle de la batterie. Sur secteur, en charge, le courant et la puissance
+sont ceux de la charge ; batterie pleine ou au repos, la fenêtre montre ce que consomme le Mac, et « Détails » ce que
+fournit le chargeur et sa répartition entre le Mac et la batterie (Mac Apple silicon ; les Mac Intel montrent
+« batterie au repos »). « Détails » déplie le reste : étalonnage, alarme, son de fin de charge, ouverture à
+l'ouverture de session, et « Courbes... » (tension et puissance d'une journée ; tensions en décharge et en charge,
+puissance et courant de charge selon l'énergie dans la batterie, avec une courte explication sous chaque graphique).
+Étalonnage : prévois quelques heures. Il suffit de suivre la fenêtre ; on peut l'interrompre à tout moment en la
+fermant. Pendant l'étalonnage, le moniteur empêche le Mac de se mettre en veille par inactivité ; ne ferme pas le
+capot. À la fin, macOS met le Mac en veille, batterie vide : branche le chargeur et réveille le Mac, le moniteur
+termine l'étalonnage tout seul. Une décharge partie du plein et menée sans mise en veille jusqu'à ce que macOS mette
+le Mac en veille, batterie vide, compte aussi comme un étalonnage, sans passer par la fenêtre : une bulle sur l'icône
+de la barre des menus le signale. Laisse ensuite le Mac charger jusqu'au bout sans débrancher : cette recharge apprend
+le rendement et la durée de charge, d'où l'heure de fin affichée ensuite en charge. Une recharge partie de moins de
+10 % et menée jusqu'au bout l'apprend aussi, sans nouvel étalonnage ; débranchée avant, elle apprend la partie déjà
+chargée. D'ici là, l'heure de fin de charge est celle de macOS, marquée « (macOS) », et « Détails » dit ce qui manque
+(sans étalonnage, pas d'autonomie sur secteur).
+Chaque décharge sur batterie apprend aussi, même courte ou interrompue (un étalonnage annulé compris) : la
+résistance interne de la batterie et, une fois étalonné, l'énergie qu'elle donne vraiment entre deux tensions. Quand ces
+décharges couvrent ensemble au moins 30 % de la capacité, la capacité utile suit l'usure de la batterie, et « Détails »
+dit d'après combien de décharges. Une décharge à forte consommation, ou juste après une charge, n'apprend que la
+résistance. Le nouvel étalonnage n'est utile que pour remesurer la fin de la batterie.
+Une charge menée jusqu'au plein apprend aussi. Elle montre jusqu'où va la charge rapide : le chargeur garde son courant
+jusqu'à ce que la tension de la batterie atteigne sa limite, puis le courant baisse jusqu'à la fin. Plus la résistance
+interne est grande, plus ce moment arrive tôt : vers 70 à 85 % pour une batterie en bon état. Une fois le rendement de
+charge appris, elle contrôle aussi l'usure, à part des décharges : l'énergie mise, multipliée par le rendement,
+comparée à ce qui manquait au branchement d'après la tension. Ce contrôle demande une charge partie de 60 % ou moins,
+branchée après au moins 8 minutes sur batterie (30 juste après une charge), à consommation modérée. « Détails » dit
+alors d'après combien de décharges et de charges la capacité est corrigée.
+« Détails » indique aussi la santé de la batterie, d'après ces mesures : le rendement de charge (90 % et plus en bon
+état, il baisse avec l'usure), jusqu'où va la charge rapide, la résistance interne, et ce que la batterie dit
+d'elle-même quand elle le dit (capacité neuve, cycles). Chaque chiffre est jugé à côté de sa plage de bon état ; le
+verdict (bonne, fatiguée, usée) suit le plus mauvais. C'est une indication : sans la capacité de la batterie neuve,
+aucun pourcentage exact n'est possible. L'évolution de ces chiffres apparaît après un mois de mesures.
+Si le Mac garde sa batterie à 80 % (recharge optimisée, limite de charge), l'étape de charge ne se termine pas :
+utilise l'option de charge complète du menu de la batterie de macOS, ou « Commencer maintenant » (étalonnage partiel,
+la fenêtre explique ce que ça change).
+
+Désinstaller
+------------
+Dans Détails, décoche « Ouvrir à l'ouverture de session », quitte le moniteur, puis mets l'app à la corbeille. Les
+étalonnages et les journaux restent dans le dossier Bibliothèque/Application Support/BatteryMonitor de ton compte ;
+efface-le si tu ne réinstalles pas.
