@@ -48,6 +48,8 @@ When the time left falls under the alarm margin, a window asks to plug the charg
 
 **Settings...** opens a small window:
 
+![Settings](images/mac-settings.png)
+
 - **Language**: automatic (the system's), English or French. The app starts again in the new language.
 - **The alarm** and its margin, and a sound when the battery is full.
 - **Opening at logon**, in the menu bar (Mac) or the notification area (Windows).
