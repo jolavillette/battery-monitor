@@ -12,6 +12,9 @@ power itself, and from a calibration of your battery it shows:
 
 English and French, following the system language. Nothing to install besides the app, no administrator rights.
 
+<p align="center"><img src="docs/images/mac-main.png" alt="Main window" width="420"></p>
+<p align="center"><img src="docs/images/mac-battery-chart.png" alt="Battery chart: voltage, power and current by the energy stored" width="720"></p>
+
 ## Download
 
 Get the newest package from the [Releases](../../releases):
@@ -54,6 +57,8 @@ Step by step, with what to install first and how to check the result: [BUILD.md]
 
 | Document | For |
 |---|---|
+| [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | everyone: the windows, the figures, the calibration, the curves, with screenshots |
+| [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | the curious: how a voltage becomes an energy left, and what the app learns, with figures |
 | [package/README.txt](package/README.txt), [package/LISEZMOI.txt](package/LISEZMOI.txt) | Windows users: install, calibrate, read the figures (English, French) |
 | [mac/README-mac.txt](mac/README-mac.txt), [mac/LISEZMOI-mac.txt](mac/LISEZMOI-mac.txt) | Mac users: the same (English, French) |
 | [BUILD.md](BUILD.md) | building and installing from the source, on Windows and macOS |

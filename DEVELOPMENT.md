@@ -1,6 +1,7 @@
 # Battery monitor: developer guide
 
-How the battery monitor is built, how it works and how to test it. The user texts are `package/README.txt` and
+How the battery monitor is built, how it works and how to test it. The same ideas with figures, for non-developers:
+[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). The user texts are `package/README.txt` and
 `mac/README-mac.txt` (French: `package/LISEZMOI.txt`, `mac/LISEZMOI-mac.txt`).
 
 ## 1. Two apps, one design
