@@ -184,7 +184,9 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 - **"Batterie : tension, puissance et courant selon l'énergie stockée"**, only means:
   - energy in the battery horizontally (Wh, 0 at the cut);
   - on the left scale, the discharge voltage (black) and the charge voltage (red);
-  - on the right scale, the charge power in dashes;
+  - on the right scale, the charge power in dashes: `charge_A` times `charge_V`, step by step, so that the three charge
+    curves come from the same charges (`charge_W`, the time to full's profile, keeps only the steps the battery sets,
+    made non-increasing, over other charges: it is not drawn);
   - on a third scale, the charge current in dots.
 - **Explanation.** A few lines under each chart (texts `cur_x_day`, `cur_x_bat`) say how to read it.
 - **The chart classes.** `ChartView` (Swift) and `MiniChart` (C#) support three value axes, dash patterns, NaN breaks
@@ -199,7 +201,9 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 - **Settings.** `updCheck` asks once a day (`updLast`: the last time), `updInstall` then installs a newer version by
   itself (only with `updCheck`). Both are off by default, so the app makes no network request until the user ticks one
   or clicks "Check now". A development build (`dev`, or `-dirty`) is never replaced; nothing installs during a
-  calibration; an automatic install that failed is not tried again for that version ("Install vN" still is).
+  calibration; an automatic install that failed is not tried again for that version ("Install vN" still is). A check
+  made before the app started that names a release below the running version (the app was installed since, by hand or by
+  an installer) shows as not checked, and is made again at once when `updCheck` is on.
 - **Windows.** The network work runs in a child PowerShell (`-Update check|install`), so the window never waits on it.
   The window reads `update\latest.json` and `update\install.json` at each sample, and once a child ended. The install
   child runs from a copy, `update\updater.ps1` (`install.ps1` stops every process of the installed script): it

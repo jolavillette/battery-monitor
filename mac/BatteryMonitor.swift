@@ -122,7 +122,7 @@ let Texts: [String: [String: String]] = [
   "cur_vdis": "Discharge voltage (mean)", "cur_vchg": "Charge voltage (mean)", "cur_wchg": "Charge power (mean)", "cur_achg": "Charge current (mean)", "cur_a": "Current (A)", "cur_v": "Voltage (V)", "cur_w": "Power (W)", "cur_pd": "Discharge (W)", "cur_pc": "Charge (W)",
   "cur_time": "Time", "cur_ewh": "Energy in the battery (Wh)", "cur_none": "No data",
   "cur_x_day": "The day as the app measured it: horizontally the time; vertically on the left the voltage; vertically on the right the power drawn from the battery and the charge power. No line while the machine slept or was off: nothing is known meanwhile.",
-  "cur_x_bat": "Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge macOS holds the voltage at its maximum and the current falls. Vertically on the right, dashed: the power the battery takes while charging, where the battery and not the charger sets it. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.",
+  "cur_x_bat": "Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge macOS holds the voltage at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.",
   "alarm_title": "Battery alarm", "alarm_big": "Plug the charger in", "alarm_small": "Battery empty around {0} ({1} left): the Mac will then go to sleep. Save your work.",
   "alarm_snooze": "Remind me in 5 min", "alarm_ok": "Got it",
   "set_alarm": "Alarm", "set_margin": "min before the estimated end", "set_full_sound": "Sound when the battery is full",
@@ -182,7 +182,7 @@ let Texts: [String: [String: String]] = [
   "cur_vdis": "Tension en décharge (moyenne)", "cur_vchg": "Tension en charge (moyenne)", "cur_wchg": "Puissance de charge (moyenne)", "cur_achg": "Courant de charge (moyen)", "cur_a": "Courant (A)", "cur_v": "Tension (V)", "cur_w": "Puissance (W)", "cur_pd": "Décharge (W)", "cur_pc": "Charge (W)",
   "cur_time": "Heure", "cur_ewh": "Énergie dans la batterie (Wh)", "cur_none": "Pas de données",
   "cur_x_day": "La journée telle que l'app l'a mesurée : horizontalement l'heure ; verticalement à gauche la tension ; verticalement à droite la puissance prise sur la batterie et la puissance de charge. Pas de trait quand la machine dormait ou était éteinte : on ne sait rien pendant ce temps.",
-  "cur_x_bat": "Horizontalement : l'énergie dans la batterie, de 0 à la coupure jusqu'à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l'app lit la tension et en déduit l'énergie qui reste. L'écart entre les deux vient de la résistance interne : c'est de l'énergie perdue en chaleur. En fin de charge, macOS tient la tension à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance que prend la batterie en charge, là où c'est elle et non le chargeur qui la fixe. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu'il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l'app a mesuré.",
+  "cur_x_bat": "Horizontalement : l'énergie dans la batterie, de 0 à la coupure jusqu'à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l'app lit la tension et en déduit l'énergie qui reste. L'écart entre les deux vient de la résistance interne : c'est de l'énergie perdue en chaleur. En fin de charge, macOS tient la tension à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu'il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l'app a mesuré.",
   "alarm_title": "Alarme batterie", "alarm_big": "Branche le chargeur", "alarm_small": "Batterie vide vers {0} (reste {1}) : le Mac se mettra alors en veille. Enregistre ton travail.",
   "alarm_snooze": "Rappelle-moi dans 5 min", "alarm_ok": "J'ai compris",
   "set_alarm": "Alarme", "set_margin": "min avant la fin estimée", "set_full_sound": "Son quand la batterie est pleine",
@@ -1201,6 +1201,14 @@ let bUpdInst = button(sv, 150, 0, 140, "") { updInstall() }
 let lUpd = label(sv, 12, 0, 396, 16, 12, false)
 func versionCount(_ v: String) -> Int { let p = v.split(separator: "-"); return p.count >= 3 && !v.hasSuffix("-dirty") ? Int(p[1]) ?? 0 : 0 }
 func updNum() -> Int { updInfo?["num"] as? Int ?? 0 }
+// A check made before this process started whose newest release is below the running version: the app was installed
+// since (by hand, or by an installer), so that result says nothing about this version. Checked again at once when the
+// daily check is on (once: the request time, updLast, is then newer than the start), otherwise shown as not checked.
+let UpdStart = Date()
+func updStale() -> Bool {
+  let n = versionCount(AppVersion); guard let u = updInfo, n > 0, (u["error"] as? String ?? "").isEmpty, updNum() < n else { return false }
+  return (parseIso(u["checked"] as? String) ?? .distantPast) < UpdStart
+}
 func updNewer() -> Bool { let n = versionCount(AppVersion); return updInfo != nil && (updInfo?["error"] as? String ?? "").isEmpty && n > 0 && updNum() > n }
 func updCanInstall() -> Bool { let b = Bundle.main.bundlePath; return b.hasSuffix(".app") && fm.isWritableFile(atPath: (b as NSString).deletingLastPathComponent) }
 func httpGet(_ url: String, _ done: @escaping (Data?, String?) -> Void) {
@@ -1302,7 +1310,7 @@ func updTick() {
   if OptShot == nil && OptReplay == nil && updBusy.isEmpty {
     if appBool("updCheck") {
       let last = parseIso(App["updLast"] as? String) ?? .distantPast
-      if Date() < last || Date().timeIntervalSince(last) >= 86400 { App["updLast"] = iso(Date()); saveApp(); updCheck(); return }
+      if Date() < last || Date().timeIntervalSince(last) >= 86400 || (updStale() && last < UpdStart) { App["updLast"] = iso(Date()); saveApp(); updCheck(); return }
     }
     let ver = updInfo?["version"] as? String ?? ""
     if appBool("updCheck") && appBool("updInstall") && updNewer() && !updFailed() && updCanInstall() && getState() == nil && updTried != ver { updTried = ver; updInstall(); return }
@@ -1317,8 +1325,8 @@ func updShow() {
   if updBusy == "install" { t = L("upd_dl", num) } else if updBusy == "check" { t = L("upd_checking") } else if updFailed() { t = L("upd_fail", updInst?["error"] as? String ?? "") }
   else if updInst?["step"] as? String == "done", mine > 0, versionCount(updInst?["version"] as? String ?? "") == mine,
           (parseIso(updInst?["t"] as? String) ?? .distantPast) > (checked ?? .distantPast) { t = L("upd_done", mine) }
-  else if u == nil { t = L("upd_never") } else if !err.isEmpty { t = L("upd_err", err) } else if mine == 0 { t = L("upd_dev", num) }
-  else if new && cal { t = L("upd_cal", num) } else if new { t = L("upd_avail", num) } else { t = L("upd_latest", num, stamp(checked ?? Date(), "dd/MM HH:mm")) }
+  else if u == nil || updStale() { t = L("upd_never") } else if !err.isEmpty { t = L("upd_err", err) } else if mine == 0 { t = L("upd_dev", num) }
+  else if new && cal { t = L("upd_cal", num) } else if new { t = L("upd_avail", num) } else { t = L("upd_latest", max(num, mine), stamp(checked ?? Date(), "dd/MM HH:mm")) }
   lUpd.stringValue = t; updNew = new; bUpdInst.isHidden = !new; bUpdInst.isEnabled = updBusy.isEmpty && !cal
   bUpdInst.title = L(updCanInstall() ? "upd_install" : "upd_download", num); bUpdChk.isEnabled = updBusy.isEmpty; cbUpdAuto.isEnabled = appBool("updCheck")
   setLayout()
@@ -1540,8 +1548,10 @@ func showCurves() {
       chart.xIsTime = true; chart.yMinSpan = 1; chart.xTitle = L("cur_time"); chart.yTitle = L("cur_v"); chart.y2Title = L("cur_w") }
   } else {
     // The curves in use, each the mean of the app's measurements: discharge and charge voltage, charge power and current
-    // (steps of the share of the usable capacity, as Wh of the capacity in use; the charger-limited power steps (-1) and
-    // the steps never seen (-2) are not drawn).
+    // (steps of the share of the usable capacity, as Wh of the capacity in use; the steps never seen (-2) are not drawn).
+    // The charge power drawn is the current times the voltage, step by step, so the three charge curves come from the
+    // same charges. charge_W, the power profile of the time to full, is not drawn: it keeps only the steps where the
+    // battery sets the power, made non-increasing, and the charges it averages are not the same ones.
     let cap = cal?.energy_Wh ?? loadHistory().last(where: { $0.battery == batteryId() })?.energy_Wh ?? 0
     // The mean charge power (dashes, right scale), current (dots, third scale) and voltage (solid, left scale) as Wh of the
     // capacity in use.
@@ -1551,7 +1561,8 @@ func showCurves() {
     if let c = cal { chart.series.append(Series(L("cur_vdis"), c.curve.map { $0[1] }, c.curve.map { $0[0] }, dark, 3, false)) }
     if let cv = cal?.charge_V, cap > 0 { let n = Double(cv.count), ks = cv.indices.filter { cv[$0] >= 0 }
       if !ks.isEmpty { chart.series.append(Series(L("cur_vchg"), ks.map { (Double($0) + 0.5) / n * cap }, ks.map { cv[$0] }, rgb(200, 60, 60), 3, false)) } }
-    if let cw = cal?.charge_W { prof(L("cur_wchg"), cw, rgb(60, 140, 235), amps: false) }
+    if let ca = cal?.charge_A, let cv = cal?.charge_V, ca.count == cv.count {
+      prof(L("cur_wchg"), ca.indices.map { ca[$0] >= 0 && cv[$0] >= 0 ? r2(ca[$0] * cv[$0]) : -2 }, rgb(60, 140, 235), amps: false) }
     if let ca = cal?.charge_A { prof(L("cur_achg"), ca, rgb(0, 150, 136), amps: true) }
     chart.xMin = 0; chart.y2FromZero = true; chart.y3FromZero = true; chart.xTitle = L("cur_ewh"); chart.yTitle = L("cur_v"); chart.y2Title = L("cur_w"); chart.y3Title = L("cur_a")
   }

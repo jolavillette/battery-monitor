@@ -194,7 +194,7 @@ $Text = @{
   cur_vdis = 'Discharge voltage (mean)'; cur_vchg = 'Charge voltage (mean)'; cur_wchg = 'Charge power (mean)'; cur_achg = 'Charge current (mean)'; cur_a = 'Current (A)'; cur_v = 'Voltage (V)'; cur_w = 'Power (W)'; cur_pd = 'Discharge (W)'; cur_pc = 'Charge (W)'
   cur_time = 'Time'; cur_ewh = 'Energy in the battery (Wh)'; cur_none = 'No data'
   cur_x_day = 'The day as the app measured it: horizontally the time; vertically on the left the voltage; vertically on the right the power drawn from the battery and the charge power. No line while the machine slept or was off: nothing is known meanwhile.'
-  cur_x_bat = 'Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge the voltage is held at its maximum and the current falls. Vertically on the right, dashed: the power the battery takes while charging, where the battery and not the charger sets it. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.'
+  cur_x_bat = 'Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge the voltage is held at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.'
   btn_power = 'Power settings...'; pw_title = 'Windows power settings (this power plan)'
   pw_col_set = 'Setting'; pw_col_ac = 'On mains'; pw_col_dc = 'On battery'
   pw_sleep = 'Sleep after (minutes, 0 = never)'; pw_hib = 'Hibernate after (minutes, 0 = never)'; pw_disp = 'Turn off the screen after (minutes, 0 = never)'
@@ -278,7 +278,7 @@ $Text = @{
   cur_vdis = 'Tension en décharge (moyenne)'; cur_vchg = 'Tension en charge (moyenne)'; cur_wchg = 'Puissance de charge (moyenne)'; cur_achg = 'Courant de charge (moyen)'; cur_a = 'Courant (A)'; cur_v = 'Tension (V)'; cur_w = 'Puissance (W)'; cur_pd = 'Décharge (W)'; cur_pc = 'Charge (W)'
   cur_time = 'Heure'; cur_ewh = 'Énergie dans la batterie (Wh)'; cur_none = 'Pas de données'
   cur_x_day = 'La journée telle que l''app l''a mesurée : horizontalement l''heure ; verticalement à gauche la tension ; verticalement à droite la puissance prise sur la batterie et la puissance de charge. Pas de trait quand la machine dormait ou était éteinte : on ne sait rien pendant ce temps.'
-  cur_x_bat = 'Horizontalement : l''énergie dans la batterie, de 0 à la coupure jusqu''à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l''app lit la tension et en déduit l''énergie qui reste. L''écart entre les deux vient de la résistance interne : c''est de l''énergie perdue en chaleur. En fin de charge, la tension est tenue à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance que prend la batterie en charge, là où c''est elle et non le chargeur qui la fixe. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu''il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l''app a mesuré.'
+  cur_x_bat = 'Horizontalement : l''énergie dans la batterie, de 0 à la coupure jusqu''à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l''app lit la tension et en déduit l''énergie qui reste. L''écart entre les deux vient de la résistance interne : c''est de l''énergie perdue en chaleur. En fin de charge, la tension est tenue à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu''il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l''app a mesuré.'
   btn_power = 'Réglages d''alimentation...'; pw_title = 'Réglages d''alimentation de Windows (ce mode d''alimentation)'
   pw_col_set = 'Réglage'; pw_col_ac = 'Sur secteur'; pw_col_dc = 'Sur batterie'
   pw_sleep = 'Mise en veille après (minutes, 0 = jamais)'; pw_hib = 'Veille prolongée après (minutes, 0 = jamais)'; pw_disp = 'Éteindre l''écran après (minutes, 0 = jamais)'
@@ -1305,6 +1305,15 @@ function RestartMonitor {
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; [void][Diagnostics.Process]::Start($psi); $form.Close()
 }
 $script:updChild = $null; $script:updMode = ''; $script:upd = $null; $script:updT = [datetime]::MinValue; $script:updInst = $null; $script:updInstT = [datetime]::MinValue; $script:updTried = ''
+# A check made before this monitor started whose newest release is below the running version: the monitor was installed
+# since (by hand, or by an installer), so that result says nothing about this version. Checked again at once when the
+# daily check is on (once: the request time, updLast, is then newer than the start), otherwise shown as not checked.
+$script:updStart = Get-Date
+function UpdStale {
+  $n = VersionCount $AppVersion; $u = $script:upd
+  if (-not $u -or $u.error -or $n -le 0 -or [int]$u.num -ge $n) { return $false }
+  $c = [datetime]::MinValue; try { $c = [datetime]$u.checked } catch {}; return [bool]($c -lt $script:updStart)
+}
 function UpdBusy { return [bool]($script:updChild -and -not $script:updChild.HasExited) }
 function UpdNewer { $n = VersionCount $AppVersion; return [bool]($script:upd -and -not $script:upd.error -and $n -gt 0 -and [int]$script:upd.num -gt $n) }
 function UpdStart([string]$mode) {
@@ -1324,15 +1333,15 @@ function UpdTick {
   if (-not $busy -and $i -and $i.step -eq 'cancelled') { $script:updTried = '' }   # tried again after the calibration
   if ($App.updCheck -and -not $busy -and -not $UiTest) {
     $last = [datetime]::MinValue; if ($App.updLast) { try { $last = [datetime]$App.updLast } catch {} }
-    if ((Get-Date) -lt $last -or ((Get-Date) - $last).TotalHours -ge 24) { $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; $busy = $true }
+    if ((Get-Date) -lt $last -or ((Get-Date) - $last).TotalHours -ge 24 -or ((UpdStale) -and $last -lt $script:updStart)) { $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; $busy = $true }
   }
   $new = UpdNewer; $failed = [bool]($new -and $i -and $i.step -eq 'failed' -and [string]$i.version -eq [string]$u.version)
   if ($App.updCheck -and $App.updInstall -and $new -and -not $busy -and -not $cal -and -not $failed -and -not $UiTest -and $script:updTried -ne [string]$u.version) { $script:updTried = [string]$u.version; UpdStart 'install'; $busy = $true }
   $mine = VersionCount $AppVersion
   $lUpd.Text = if ($busy -and $script:updMode -eq 'install') { L 'upd_dl' $u.num } elseif ($busy) { L 'upd_checking' } elseif ($failed) { L 'upd_fail' $i.error }
     elseif ($i -and $i.step -eq 'done' -and $mine -gt 0 -and (VersionCount ([string]$i.version)) -eq $mine -and (-not $u -or [datetime]$i.t -gt [datetime]$u.checked)) { L 'upd_done' $mine }
-    elseif (-not $u) { L 'upd_never' } elseif ($u.error) { L 'upd_err' $u.error } elseif ($mine -eq 0) { L 'upd_dev' $u.num }
-    elseif ($new -and $cal) { L 'upd_cal' $u.num } elseif ($new) { L 'upd_avail' $u.num } else { L 'upd_latest' $u.num ([datetime]$u.checked).ToString('g') }
+    elseif (-not $u -or (UpdStale)) { L 'upd_never' } elseif ($u.error) { L 'upd_err' $u.error } elseif ($mine -eq 0) { L 'upd_dev' $u.num }
+    elseif ($new -and $cal) { L 'upd_cal' $u.num } elseif ($new) { L 'upd_avail' $u.num } else { L 'upd_latest' ([math]::Max([int]$u.num, $mine)) ([datetime]$u.checked).ToString('g') }
   $bUpdInst.Visible = $new; $bUpdInst.Enabled = -not $busy -and -not $cal; if ($new) { $bUpdInst.Text = L 'upd_install' $u.num }
   $bUpdChk.Enabled = -not $busy; $cbUpdAuto.Enabled = $App.updCheck
 }
@@ -1562,11 +1571,17 @@ function ShowCurves {
       $chart.XIsTime = $true; $chart.YMinSpan = 1.0; $chart.XTitle = L 'cur_time'; $chart.YTitle = L 'cur_v'; $chart.Y2Title = L 'cur_w' }
   } else {
     # The curves in use, each the mean of the app's measurements: discharge and charge voltage, charge power and current.
+    # The charge power drawn is the current times the voltage, step by step, so the three charge curves come from the
+    # same charges. charge_W, the power profile of the time to full, is not drawn: it keeps only the steps where the
+    # battery sets the power, made non-increasing, and the charges it averages are not the same ones.
     $cap = if ($script:cal) { [double]$script:cal.energy_Wh } else { 0.0 }
     if ($script:cal) { AddCurve (L 'cur_vdis') @($script:cal.curve | ForEach-Object { [double]$_[1] }) @($script:cal.curve | ForEach-Object { [double]$_[0] }) $dark 3 $false }
     if ($script:cal -and $script:cal.charge_V -and $cap -gt 0) { $cvp = @($script:cal.charge_V | ForEach-Object { [double]$_ }); $n = $cvp.Count; $ks = @(for ($k = 0; $k -lt $n; $k++) { if ($cvp[$k] -ge 0) { $k } })
       if ($ks.Count) { AddCurve (L 'cur_vchg') @($ks | ForEach-Object { ($_ + 0.5) / $n * $cap }) @($ks | ForEach-Object { $cvp[$_] }) ([Drawing.Color]::FromArgb(200, 60, 60)) 3 $false } }
-    if ($script:cal -and $script:cal.charge_W) { AddProfile (L 'cur_wchg') @($script:cal.charge_W) ([Drawing.Color]::FromArgb(60, 140, 235)) 3 $cap }
+    if ($script:cal -and $script:cal.charge_A -and $script:cal.charge_V -and @($script:cal.charge_A).Count -eq @($script:cal.charge_V).Count) {
+      $cap0 = @($script:cal.charge_A | ForEach-Object { [double]$_ }); $cvp0 = @($script:cal.charge_V | ForEach-Object { [double]$_ })
+      $cwp = @(for ($k = 0; $k -lt $cap0.Count; $k++) { if ($cap0[$k] -ge 0 -and $cvp0[$k] -ge 0) { [math]::Round($cap0[$k] * $cvp0[$k], 2) } else { -2.0 } })
+      AddProfile (L 'cur_wchg') $cwp ([Drawing.Color]::FromArgb(60, 140, 235)) 3 $cap }
     if ($script:cal -and $script:cal.charge_A) { AddProfile (L 'cur_achg') @($script:cal.charge_A) ([Drawing.Color]::FromArgb(0, 150, 136)) 3 $cap $true }
     $chart.XMin = 0; $chart.Y2FromZero = $true; $chart.Y3FromZero = $true; $chart.XTitle = L 'cur_ewh'; $chart.YTitle = L 'cur_v'; $chart.Y2Title = L 'cur_w'; $chart.Y3Title = L 'cur_a'
   }

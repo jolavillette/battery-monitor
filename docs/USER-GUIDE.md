@@ -93,7 +93,7 @@ Horizontally, the energy in the battery, from 0 at the cut-off to full.
 
 - **Vertically on the left**: the voltage during a discharge (black), the curve the app reads the energy left from, and
   the voltage during a charge (red). The gap between the two comes from the internal resistance: energy lost as heat.
-- **Vertically on the right, dashed**: the power the battery takes while charging.
+- **Vertically on the right, dashed**: the charge power, current times voltage.
 - **Vertically on the far right, dotted**: the charge current, flat while the charger gives all it can (fast charge),
   falling as the battery fills.
 
