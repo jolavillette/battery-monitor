@@ -915,9 +915,11 @@ function RebuildCurves {
 # 2026-12-12 learned the power only, before 2026-12-13 no voltage). The recharge: the first stay on mains within a day after the run's last point (an unplug
 # under a minute does not end it), from empty, up to where the charge stopped (under 0.3 W for 10 minutes on mains):
 # full (1) when the voltage then reached the full voltage less 0.1 V, else the energy put in times the charge
-# efficiency (0.9 when unknown) over the capacity (a battery saver stops it at 60-80 %). Returns how many discharges
-# got one.
-function LearnCurrents {
+# efficiency (0.9 when unknown) over the capacity (a battery saver stops it at 60-80 %). A full charge whose energy does
+# not match the discharge before it (efficiency outside 0.5-0.98, the limits of LearnCharge) began unseen, the laptop
+# off: it teaches nothing. $repair: only drops the profiles such charges left in the history, learns none.
+# Returns how many discharges changed.
+function LearnCurrents([bool]$repair = $false) {
   $id = BatteryId; $c = $script:calRaw; if (-not $id -or -not $c -or [string]$c.battery -ne $id -or [double]$c.energy_Wh -le 0) { return 0 }
   $h = LoadHistory; $n = 0
   foreach ($f in @(Get-ChildItem $Dir -Filter 'calibration-run-*.csv' -ErrorAction SilentlyContinue | Sort-Object Name)) {
@@ -942,6 +944,10 @@ function LearnCurrents {
     $fullV = if ($r.full_V) { [double]$r.full_V } elseif ($c.full_V) { [double]$c.full_V } else { 99.0 }
     $eff = if ($r.charge_eff) { [double]$r.charge_eff } elseif ($c.charge_eff) { [double]$c.charge_eff } else { 0.9 }
     $x1 = if ([double]$pts[$end].V -ge $fullV - 0.1) { 1.0 } else { [math]::Min(1.0, $ein * $eff / [double]$c.energy_Wh) }
+    $e = if ($ein -gt 0) { [double]$r.energy_Wh / $ein } else { 99.0 }
+    $bad = $x1 -eq 1.0 -and -not $r.partial -and ($e -lt 0.5 -or $e -gt 0.98)
+    if ($repair) { if ($bad -and $r.charge_A) { $r.charge_A = $null; if ($r.charge_V) { $r.charge_V = $null }; $n++ }; continue }
+    if ($bad) { continue }
     $cur = ChargeCurrent $pts 0 $x1; if ($cur) { $r | Add-Member -MemberType NoteProperty -Name charge_A -Value ([double[]]$cur) -Force; $n++
       $cv = ChargeCurrent $pts 0 $x1 $true; if ($cv) { $r | Add-Member -MemberType NoteProperty -Name charge_V -Value ([double[]]$cv) -Force } } }
   if ($n -eq 0) { return 0 }
@@ -1065,8 +1071,8 @@ function PowerRestore {
 
 # ---------------------------------------------------------------- app settings (alarm)
 $AppFile = Join-Path $Dir 'settings.json'
-$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; topRunScan = $false; updCheck = $false; updInstall = $false; updLast = ''; lang = '' }
-if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan }; if ($null -ne $j.updCheck) { $App.updCheck = [bool]$j.updCheck }; if ($null -ne $j.updInstall) { $App.updInstall = [bool]$j.updInstall }; if ($j.updLast) { $App.updLast = [string]$j.updLast }; if (@('en', 'fr') -contains [string]$j.lang) { $App.lang = [string]$j.lang } } catch {} }
+$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; chargeVRepair = $false; topRunScan = $false; updCheck = $false; updInstall = $false; updLast = ''; lang = '' }
+if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.chargeVRepair) { $App.chargeVRepair = [bool]$j.chargeVRepair }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan }; if ($null -ne $j.updCheck) { $App.updCheck = [bool]$j.updCheck }; if ($null -ne $j.updInstall) { $App.updInstall = [bool]$j.updInstall }; if ($j.updLast) { $App.updLast = [string]$j.updLast }; if (@('en', 'fr') -contains [string]$j.lang) { $App.lang = [string]$j.lang } } catch {} }
 $script:MarginMin = $App.margin
 function SaveApp { (ToJson $App) | Set-Content $AppFile -Encoding UTF8 }
 # Capacity of the battery when new, from the Windows battery report (WMI BatteryStaticData fails on some laptops), read once
@@ -1958,6 +1964,8 @@ if (-not $App.chargeMean) {
 if (-not $App.topRunScan) { try { $trN = LearnTopRuns ((Get-Date).AddDays(-30)) (Get-Date); if ($env:BM_REPLAYLOG) { 'top runs learned: {0}' -f $trN } } catch { LogError ('learn top runs: ' + $_.Exception.Message) }; $App.topRunScan = $true; SaveApp }
 # Once: the charge current and voltage of the recharges already in the logs.
 if (-not $App.chargeVScan) { try { $lcN = LearnCurrents; if ($env:BM_REPLAYLOG) { 'charge currents learned: {0}' -f $lcN } } catch { LogError ('learn currents: ' + $_.Exception.Message) }; $App.chargeVScan = $true; $App.currentScan = $true; SaveApp }
+# Once: the current and voltage profiles learned by earlier versions from a charge that began unseen are dropped.
+if (-not $App.chargeVRepair) { try { $lcN = LearnCurrents $true; if ($env:BM_REPLAYLOG) { 'charge currents dropped: {0}' -f $lcN } } catch { LogError ('repair currents: ' + $_.Exception.Message) }; $App.chargeVRepair = $true; SaveApp }
 # Once: the charges of the last 10 days in the logs (the app learned none before this version).
 if (-not $App.chargeScan) { try { LearnCharges ((Get-Date).AddDays(-10)) (Get-Date) } catch { LogError ('learn charges: ' + $_.Exception.Message) }; $App.chargeScan = $true; SaveApp }
 if ($script:lastRun) {

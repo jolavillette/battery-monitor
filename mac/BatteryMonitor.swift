@@ -878,9 +878,11 @@ func rebuildCurves() -> Int {
 // 2026-12-12 learned the power only, before 2026-12-13 no voltage). The recharge: the first stay on mains within a day after the run's last point (an unplug
 // under a minute does not end it), from empty, up to where the charge stopped (under 0.3 W for 10 minutes on mains):
 // full (1) when the voltage then reached the full voltage less 0.1 V, else the energy put in times the charge
-// efficiency (0.9 when unknown) over the capacity.
-// Returns how many discharges got one.
-func learnCurrents() -> Int {
+// efficiency (0.9 when unknown) over the capacity. A full charge whose energy does not match the discharge before it
+// (efficiency outside 0.5-0.98, the limits of learnCharge) began unseen, the Mac off: it teaches nothing. repair: only
+// drops the profiles such charges left in the history, learns none.
+// Returns how many discharges changed.
+func learnCurrents(repair: Bool = false) -> Int {
   let id = batteryId(); guard !id.isEmpty, let c = calRaw, c.battery == id, c.energy_Wh > 0 else { return 0 }
   var h = loadHistory(), n = 0; let df = dfmt("yyyyMMdd")
   let files = ((try? fm.contentsOfDirectory(atPath: Dir)) ?? []).filter { $0.hasPrefix("calibration-run-") && $0.hasSuffix(".csv") && !$0.hasSuffix("-not-cut.csv") }.sorted()
@@ -904,6 +906,9 @@ func learnCurrents() -> Int {
     for k in 1..<max(1, pts.count) { let hh = pts[k].T.timeIntervalSince(pts[k - 1].T) / 3600; if hh > 0 && hh < 0.25 { ein += hh * pts[k - 1].Pc } }
     let fullV = h[i].full_V ?? c.full_V ?? 99
     let x1 = pts[j].V >= fullV - 0.1 ? 1.0 : min(1, ein * (h[i].charge_eff ?? c.charge_eff ?? 0.9) / c.energy_Wh)
+    let e = ein > 0 ? h[i].energy_Wh / ein : 99, bad = x1 == 1 && h[i].partial != true && (e < 0.5 || e > 0.98)
+    if repair { if bad && h[i].charge_A != nil { h[i].charge_A = nil; h[i].charge_V = nil; n += 1 }; continue }
+    if bad { continue }
     if let a = chargeCurrent(pts, 0, x1) { h[i].charge_A = a; h[i].charge_V = chargeVoltage(pts, 0, x1); n += 1 } }
   if n == 0 { return 0 }
   saveHistory(h); writeText(CalFile, encodeJson(combineRuns(h.filter { $0.battery == id }))); cal = loadCalibration()
@@ -1869,6 +1874,10 @@ if App["topRunScan"] as? Bool != true {
 // Once: the charge current and voltage of the recharges already in the logs.
 if App["chargeVScan"] as? Bool != true {
   let n = learnCurrents(); App["chargeVScan"] = true; App["currentScan"] = true; saveApp(); if OptReplay != nil { print("charge currents learned: \(n)") }
+}
+// Once: the current and voltage profiles learned by earlier versions from a charge that began unseen are dropped.
+if App["chargeVRepair"] as? Bool != true {
+  let n = learnCurrents(repair: true); App["chargeVRepair"] = true; saveApp(); if OptReplay != nil || OptShot != nil { print("charge currents dropped: \(n)") }
 }
 // Full discharges to macOS's sleep since the last start (the first time: the last 7 days, what pmset's log keeps).
 if OptShot == nil {

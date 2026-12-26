@@ -68,7 +68,7 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 | `discharge-learning.json` | "Segs": what each stay on battery or charge to full taught (k, w, r, x, p). |
 | `charge-state.json` | The energy count on mains and a charge learning under way, saved every tick (restored if under 10 min old). |
 | `update/latest.json`, `update/install.json` | The last update check (newest release, its files, or the error) and the last install (step, version, error). |
-| `settings.json` | User settings (`lang`: `en`, `fr` or empty for the system's; `updCheck`, `updInstall` and `updLast` for the updates), and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `topRunScan`. A new migration gets a new flag. |
+| `settings.json` | User settings (`lang`: `en`, `fr` or empty for the system's; `updCheck`, `updInstall` and `updLast` for the updates), and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `chargeVRepair`, `topRunScan`. A new migration gets a new flag. |
 | `errors.log` | Errors the app caught. |
 | `power-backup.json` (Windows) | Power settings saved before a calibration changed them. |
 
@@ -157,7 +157,8 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
   - `learnCurrents` fills `charge_A` and `charge_V` once from the logs, for the recharge after each run file.
 - **Migrations** (one-time, flagged in `settings.json`):
   - `rebuildCurves`: old curves rebuilt from their run files;
-  - `learnCurrents`;
+  - `learnCurrents`, then its repair (`chargeVRepair`): a full charge whose energy does not match the discharge before
+    it (efficiency outside 0.5-0.98) began unseen, the machine off, and its current and voltage profiles are dropped;
   - the `chargeMean` recombination;
   - `dedupeHistory` runs at each start.
 
