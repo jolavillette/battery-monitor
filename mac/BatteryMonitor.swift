@@ -1399,9 +1399,10 @@ final class Series { let name: String; let x: [Double]; let y: [Double]; let col
 final class ChartView: NSView {
   override var isFlipped: Bool { true }
   var series: [Series] = []; var xIsTime = false, yFromZero = false, y2FromZero = false, y3FromZero = false; var xMin = Double.nan, xMax = Double.nan
+  var yMinSpan = 0.0   // least span of the left axis
   var xTitle = "", yTitle = "", y2Title = "", y3Title = "", message = ""
   let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.black]
-  func clear() { series = []; xIsTime = false; yFromZero = false; y2FromZero = false; y3FromZero = false; xMin = .nan; xMax = .nan; xTitle = ""; yTitle = ""; y2Title = ""; y3Title = ""; message = ""; needsDisplay = true }
+  func clear() { series = []; xIsTime = false; yFromZero = false; y2FromZero = false; y3FromZero = false; xMin = .nan; xMax = .nan; yMinSpan = 0; xTitle = ""; yTitle = ""; y2Title = ""; y3Title = ""; message = ""; needsDisplay = true }
   static func step(_ span: Double, _ n: Double) -> Double { if span <= 0 { return 1 }; let raw = span / n, mag = pow(10, floor(log10(raw))), f = raw / mag; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag }
   static func timeStep(_ days: Double, _ n: Double) -> Double { let raw = days * 1440 / n; for x in [5.0, 10, 15, 30, 60, 120, 180, 360, 720] where x >= raw { return x / 1440 }; return 1 }
   static func decimals(_ step: Double) -> Int { step >= 1 ? 0 : min(6, max(1, Int(ceil(-log10(step) - 1e-9)))) }
@@ -1411,7 +1412,9 @@ final class ChartView: NSView {
   func range(_ axis: Int) -> (Double, Double) {
     var lo = Double.greatestFiniteMagnitude, hi = -Double.greatestFiniteMagnitude
     for s in series where (s.third ? 2 : s.right ? 1 : 0) == axis { for v in s.y where !v.isNaN { lo = min(lo, v); hi = max(hi, v) } }
-    if lo > hi { lo = 0; hi = 1 }; if [yFromZero, y2FromZero, y3FromZero][axis] && lo > 0 { lo = 0 }; if hi - lo < 1e-9 { hi = lo + 1 }; return (lo, hi)
+    if lo > hi { lo = 0; hi = 1 }; if [yFromZero, y2FromZero, y3FromZero][axis] && lo > 0 { lo = 0 }
+    if axis == 0 && hi - lo < yMinSpan { let m = (lo + hi) / 2; lo = m - yMinSpan / 2; hi = m + yMinSpan / 2 }
+    if hi - lo < 1e-9 { hi = lo + 1 }; return (lo, hi)
   }
   static func snap(_ lo: inout Double, _ hi: inout Double, _ st: Double) { lo = floor(lo / st + 1e-9) * st; hi = ceil(hi / st - 1e-9) * st; if hi <= lo { hi = lo + st } }
   override func draw(_ dirty: NSRect) {
@@ -1507,7 +1510,9 @@ func showCurves() {
       chart.series.append(Series(L("cur_v"), xs, vs, dark, 2, false))
       chart.series.append(Series(L("cur_pd"), xs, pds, rgb(240, 150, 30), 1, true))
       chart.series.append(Series(L("cur_pc"), xs, pcs, rgb(60, 140, 235), 1, true))
-      chart.xIsTime = true; chart.xTitle = L("cur_time"); chart.yTitle = L("cur_v"); chart.y2Title = L("cur_w") }
+      // A day on mains with the battery at rest moves by a few mV: the voltage axis spans 1 V at least, so such a day
+      // reads flat instead of magnifying the reading's noise.
+      chart.xIsTime = true; chart.yMinSpan = 1; chart.xTitle = L("cur_time"); chart.yTitle = L("cur_v"); chart.y2Title = L("cur_w") }
   } else {
     // The curves in use, each the mean of the app's measurements: discharge and charge voltage, charge power and current
     // (steps of the share of the usable capacity, as Wh of the capacity in use; the charger-limited power steps (-1) and

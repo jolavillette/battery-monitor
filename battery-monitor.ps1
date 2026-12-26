@@ -1393,10 +1393,10 @@ namespace BatteryMonitor {
   // Line chart: legend on top, grid, round axis steps, a second value axis on the right, time axis in HH:mm (X as OADate).
   public class MiniChart : Control {
     public List<MiniSeries> Series = new List<MiniSeries>();
-    public bool XIsTime, YFromZero, Y2FromZero, Y3FromZero; public double XMin = double.NaN, XMax = double.NaN;
+    public bool XIsTime, YFromZero, Y2FromZero, Y3FromZero; public double XMin = double.NaN, XMax = double.NaN, YMinSpan;   // YMinSpan: least span of the left axis
     public string XTitle = "", YTitle = "", Y2Title = "", Y3Title = "", Message = "";
     public MiniChart() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); BackColor = Color.White; }
-    public void Clear() { Series.Clear(); XIsTime = false; YFromZero = false; Y2FromZero = false; Y3FromZero = false; XMin = double.NaN; XMax = double.NaN; XTitle = ""; YTitle = ""; Y2Title = ""; Y3Title = ""; Message = ""; Invalidate(); }
+    public void Clear() { Series.Clear(); XIsTime = false; YFromZero = false; Y2FromZero = false; Y3FromZero = false; XMin = double.NaN; XMax = double.NaN; YMinSpan = 0; XTitle = ""; YTitle = ""; Y2Title = ""; Y3Title = ""; Message = ""; Invalidate(); }
     public void Add(string name, double[] x, double[] y, Color c, int w, bool right, float[] dash, bool third) { MiniSeries s = new MiniSeries(); s.Name = name; s.X = x; s.Y = y; s.Color = c; s.Width = w; s.Right = right && !third; s.Third = third; s.Dash = dash; Series.Add(s); Invalidate(); }
     static double Step(double span, int n) { if (span <= 0) return 1; double raw = span / n, mag = Math.Pow(10, Math.Floor(Math.Log10(raw))), f = raw / mag; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag; }
     static double TimeStep(double days, int n) { double[] m = { 5, 10, 15, 30, 60, 120, 180, 360, 720 }; double raw = days * 1440 / n; foreach (double x in m) if (x >= raw) return x / 1440; return 1; }
@@ -1406,7 +1406,9 @@ namespace BatteryMonitor {
       lo = double.MaxValue; hi = double.MinValue;
       foreach (MiniSeries s in Series) if ((s.Third ? 2 : s.Right ? 1 : 0) == axis) foreach (double v in s.Y) if (!double.IsNaN(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
       bool z = axis == 0 ? YFromZero : axis == 1 ? Y2FromZero : Y3FromZero;
-      if (lo > hi) { lo = 0; hi = 1; } if (z && lo > 0) lo = 0; if (hi - lo < 1e-9) hi = lo + 1;
+      if (lo > hi) { lo = 0; hi = 1; } if (z && lo > 0) lo = 0;
+      if (axis == 0 && hi - lo < YMinSpan) { double m = (lo + hi) / 2; lo = m - YMinSpan / 2; hi = m + YMinSpan / 2; }
+      if (hi - lo < 1e-9) hi = lo + 1;
     }
     static void Snap(ref double lo, ref double hi, double st) { lo = Math.Floor(lo / st + 1e-9) * st; hi = Math.Ceiling(hi / st - 1e-9) * st; if (hi <= lo) hi = lo + st; }
     protected override void OnPaint(PaintEventArgs e) {
@@ -1508,7 +1510,9 @@ function ShowCurves {
       AddCurve (L 'cur_v') $xs $vs $dark 2 $false
       AddCurve (L 'cur_pd') $xs $pds ([Drawing.Color]::FromArgb(240, 150, 30)) 1 $true
       AddCurve (L 'cur_pc') $xs $pcs ([Drawing.Color]::FromArgb(60, 140, 235)) 1 $true
-      $chart.XIsTime = $true; $chart.XTitle = L 'cur_time'; $chart.YTitle = L 'cur_v'; $chart.Y2Title = L 'cur_w' }
+      # A day on mains with the battery at rest moves by a few mV: the voltage axis spans 1 V at least, so such a day
+      # reads flat instead of magnifying the reading's noise.
+      $chart.XIsTime = $true; $chart.YMinSpan = 1.0; $chart.XTitle = L 'cur_time'; $chart.YTitle = L 'cur_v'; $chart.Y2Title = L 'cur_w' }
   } else {
     # The curves in use, each the mean of the app's measurements: discharge and charge voltage, charge power and current.
     $cap = if ($script:cal) { [double]$script:cal.energy_Wh } else { 0.0 }
