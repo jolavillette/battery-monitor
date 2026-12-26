@@ -28,6 +28,9 @@ Installer
 3. Réponds à la question sur le lancement à l'ouverture de session.
 Pas besoin de droits administrateur. Le programme va dans %LOCALAPPDATA%\Programs\BatteryMonitor, avec un raccourci
 dans le menu Démarrer et sur le bureau. Relancer install.cmd d'une version plus récente met à jour sans rien perdre.
+Ou laisse le moniteur le faire : Détails > « Chercher les mises à jour chaque jour (GitHub) », puis si tu veux « Les
+installer automatiquement ». Les deux sont décochés au départ ; chaque téléchargement est vérifié avec le SHA256SUMS
+de la version.
 
 Utilisation
 -----------

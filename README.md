@@ -27,6 +27,11 @@ Get the newest package from the [Releases](../../releases):
 
 Each package holds the full instructions: `README.txt` (English) and `LISEZMOI.txt` (French).
 
+**Updates**: Details > "Check for updates every day (GitHub)" asks this repository for a newer release once a day, and
+"Install them automatically" then installs it: the download is checked against the release's `SHA256SUMS`, the app
+starts again, the calibrations are kept. Both are off at first: until you tick one or click "Check now", the app makes
+no network request.
+
 ## How it works
 
 1. **Calibrate once**: Details > Calibrate..., then follow the window. The app waits for a full battery and records

@@ -30,8 +30,10 @@ Installer
    Ensuite, il s'ouvre normalement.
 4. Réponds à la question sur l'ouverture à chaque ouverture de session.
 Pas besoin de droits administrateur.
-Mettre à jour : quitte le moniteur (clic droit sur son icône dans la barre des menus > Quitter), puis remplace l'app
-dans Applications par la nouvelle. Les étalonnages sont gardés.
+Mettre à jour : coche Détails > « Chercher les mises à jour chaque jour (GitHub) », puis si tu veux « Les installer
+automatiquement » (les deux sont décochés au départ ; chaque téléchargement est vérifié avec le SHA256SUMS de la
+version). À la main : quitte le moniteur (clic droit sur son icône dans la barre des menus > Quitter), puis remplace
+l'app dans Applications par la nouvelle. Les étalonnages sont gardés.
 
 Utilisation
 -----------

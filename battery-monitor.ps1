@@ -23,7 +23,8 @@
 # (HH:mm:ss, the logger's clock), time_laptop ("unreachable" when the laptop did not answer), voltage_mV, discharge_mW,
 # charge_mW.
 # -Tray starts with the window hidden in the notification area (used by the logon shortcut of the installer).
-param([switch]$Once, [switch]$PowerDump, [switch]$UiTest, [Alias('Tray')][switch]$StartInTray, [string]$Replay, [string]$BuildCalibration, [string]$ChargeLog, [string]$RunDate, [ValidateSet('', 'en', 'fr')][string]$Lang = '')
+# -Update check|install: the update check or install run by the window in a child process (see "updates").
+param([switch]$Once, [switch]$PowerDump, [switch]$UiTest, [Alias('Tray')][switch]$StartInTray, [string]$Replay, [string]$BuildCalibration, [string]$ChargeLog, [string]$RunDate, [ValidateSet('', 'check', 'install')][string]$Update = '', [int]$WaitPid = 0, [ValidateSet('', 'en', 'fr')][string]$Lang = '')
 
 $ErrorActionPreference = 'Stop'
 $AppVersion = 'dev'   # set by make-package.sh
@@ -43,7 +44,7 @@ foreach ($d in $Dir, $LogDir) { if (-not (Test-Path $d)) { New-Item -ItemType Di
 # (the reader and writer below, C# 3), no [ordered] or [pscustomobject] literals, no -Raw. PowerShell 2.0 also gives no
 # .Count on a single object (wrap it in @()), no property of the items through a list ($list.V), and runs a foreach
 # over $null once.
-$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Self = $MyInvocation.MyCommand.Path; $Here = Split-Path -Parent $Self
 function ReadText([string]$f) { [IO.File]::ReadAllText($f) }
 function BootTime { [Management.ManagementDateTimeConverter]::ToDateTime((Get-WmiObject Win32_OperatingSystem).LastBootUpTime) }
 Add-Type -TypeDefinition @'
@@ -206,6 +207,12 @@ $Text = @{
   alarm_snooze = 'Remind me in 5 min'; alarm_ok = 'Got it'; alarm_shutdown = 'Shut down Windows now'
   alarm_confirm = 'Shut down Windows now? Unsaved work will be lost.'
   set_alarm = 'Alarm'; set_margin = 'min before the estimated cut'; set_full_sound = 'Sound when the battery is full'
+  upd_check = 'Check for updates every day (GitHub)'; upd_auto = 'Install them automatically'; upd_now = 'Check now'; upd_install = 'Install v{0}'
+  upd_never = 'Updates: not checked yet'; upd_checking = 'Checking for updates...'; upd_latest = 'Up to date: v{0} is the latest (checked {1})'
+  upd_avail = 'Version v{0} is available'; upd_cal = 'Version v{0} is available: it installs after the calibration'
+  upd_dev = 'Development build: the latest release is v{0}'; upd_err = 'Update check failed: {0}'; upd_dl = 'Downloading and installing v{0}...'
+  upd_fail = 'Update failed: {0}'; upd_done = 'Updated to v{0}'; upd_nopkg = 'no Windows package in this release'
+  upd_nocheck = 'no newer version found, check first'; upd_badsum = 'the download does not match SHA256SUMS'; upd_badpkg = 'the package is not the expected version'
  }
  fr = @{
   title = 'Moniteur de batterie'; onac_charging = 'Sur secteur, en charge'; onac_full = 'Sur secteur, batterie pleine'; onac_idle = 'Sur secteur, pas en charge'; full_big = 'Charge terminée'
@@ -282,6 +289,12 @@ $Text = @{
   alarm_snooze = 'Rappelle-moi dans 5 min'; alarm_ok = 'J''ai compris'; alarm_shutdown = 'Éteindre Windows maintenant'
   alarm_confirm = 'Éteindre Windows maintenant ? Le travail non enregistré sera perdu.'
   set_alarm = 'Alarme'; set_margin = 'min avant la coupure estimée'; set_full_sound = 'Son quand la batterie est pleine'
+  upd_check = 'Chercher les mises à jour chaque jour (GitHub)'; upd_auto = 'Les installer automatiquement'; upd_now = 'Vérifier'; upd_install = 'Installer v{0}'
+  upd_never = 'Mises à jour : pas encore vérifié'; upd_checking = 'Recherche de mise à jour...'; upd_latest = 'À jour : v{0} est la dernière (vérifié {1})'
+  upd_avail = 'La version v{0} est disponible'; upd_cal = 'La version v{0} est disponible : elle s''installera après l''étalonnage'
+  upd_dev = 'Version de développement : la dernière publiée est v{0}'; upd_err = 'Échec de la recherche de mise à jour : {0}'; upd_dl = 'Téléchargement et installation de v{0}...'
+  upd_fail = 'Échec de la mise à jour : {0}'; upd_done = 'Mis à jour en v{0}'; upd_nopkg = 'pas de paquet Windows dans cette version'
+  upd_nocheck = 'pas de version plus récente trouvée, vérifier d''abord'; upd_badsum = 'le téléchargement ne correspond pas à SHA256SUMS'; upd_badpkg = 'le paquet n''est pas la version attendue'
  }
 }
 function L([string]$k) { $s = $Text[$Lang][$k]; if ($null -eq $s) { $s = $Text['en'][$k] }; if ($args.Count) { return [string]::Format($s, [object[]]$args) }; return $s }   # $s -f $args: PowerShell 2.0 takes $args as one value
@@ -1046,8 +1059,8 @@ function PowerRestore {
 
 # ---------------------------------------------------------------- app settings (alarm)
 $AppFile = Join-Path $Dir 'settings.json'
-$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; topRunScan = $false }
-if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan } } catch {} }
+$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; topRunScan = $false; updCheck = $false; updInstall = $false; updLast = '' }
+if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan }; if ($null -ne $j.updCheck) { $App.updCheck = [bool]$j.updCheck }; if ($null -ne $j.updInstall) { $App.updInstall = [bool]$j.updInstall }; if ($j.updLast) { $App.updLast = [string]$j.updLast } } catch {} }
 $script:MarginMin = $App.margin
 function SaveApp { (ToJson $App) | Set-Content $AppFile -Encoding UTF8 }
 # Capacity of the battery when new, from the Windows battery report (WMI BatteryStaticData fails on some laptops), read once
@@ -1062,7 +1075,82 @@ function DesignWh {
 # Charge cycles, when the battery gives them (WMI BatteryCycleCount; many batteries say 0 or nothing).
 function BatteryCycles { try { $n = [int](Get-WmiObject -Namespace root\wmi -Class BatteryCycleCount -ErrorAction Stop | Select-Object -First 1).CycleCount; if ($n -gt 0 -and $n -lt 100000) { return $n } } catch {}; return 0 }
 
+# ---------------------------------------------------------------- updates
+# New versions come from the releases of github.com/jolavillette/battery-monitor: tag v<commits>, assets
+# BatteryMonitor-win-<version>.zip, the Mac .dmg and SHA256SUMS. Two settings, both off by default: updCheck asks GitHub
+# once a day, updInstall then installs a newer version by itself; Details also has "Check now" and "Install vN". The
+# network work runs in a child process (-Update check|install), so the window never waits on it: the child writes its
+# result in update\latest.json or update\install.json, the window reads them. A development build (no commit count, or
+# -dirty) is never replaced, and nothing installs during a calibration.
+# An install downloads the package and SHA256SUMS, checks the zip's SHA-256 and unpacks it while the window still runs,
+# then asks the window to quit, runs the package's install.ps1 -Quiet (the logon shortcut kept as it was) and starts the
+# monitor again: the new version, or the old one if the installer failed; in the notification area if the window was
+# hidden. The child runs from a copy (update\updater.ps1): install.ps1 stops every process of the installed script.
+$UpdRepo = 'jolavillette/battery-monitor'
+$UpdDir = Join-Path $Dir 'update'; $UpdFile = Join-Path $UpdDir 'latest.json'; $UpdInstFile = Join-Path $UpdDir 'install.json'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\BatteryMonitor'
+function VersionCount([string]$v) { $p = $v.Split('-'); $n = 0; if ($p.Count -ge 3 -and -not $v.EndsWith('-dirty') -and [int]::TryParse($p[1], [ref]$n)) { return $n }; return 0 }
+function ErrText($e) { while ($e.InnerException) { $e = $e.InnerException }; return $e.Message }
+function WriteUpd([string]$f, $h) { $t = $f + '.tmp'; (ToJson $h) | Set-Content $t -Encoding UTF8; if (Test-Path $f) { Remove-Item $f -Force }; Move-Item $t $f }
+# HTTPS GET, to a file or as text. GitHub needs TLS 1.2: Windows 7 has it only with its .NET update (else the check
+# fails and says why).
+function WebGet([string]$url, [string]$file) {
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch {}
+  $rq = [Net.HttpWebRequest]::Create($url); $rq.UserAgent = 'BatteryMonitor/' + $AppVersion; $rq.Accept = 'application/vnd.github+json, */*'; $rq.Timeout = 30000; $rq.ReadWriteTimeout = 60000
+  $rs = $rq.GetResponse()
+  try { $in = $rs.GetResponseStream()
+        if (-not $file) { return (New-Object IO.StreamReader($in, [Text.Encoding]::UTF8)).ReadToEnd() }
+        $out = [IO.File]::Create($file); try { $buf = New-Object byte[] 65536; while (($k = $in.Read($buf, 0, $buf.Length)) -gt 0) { $out.Write($buf, 0, $k) } } finally { $out.Close() } }
+  finally { $rs.Close() }
+}
+# Child: the latest release, written to latest.json (with the error if the check failed).
+function UpdCheck {
+  $r = @{ checked = (Get-Date).ToString('o'); tag = ''; num = 0; version = ''; zip = ''; sums = ''; page = "https://github.com/$UpdRepo/releases"; error = '' }
+  try {
+    $j = FromJson (WebGet "https://api.github.com/repos/$UpdRepo/releases/latest" '')
+    $r.tag = [string]$j.tag_name; if ($j.html_url) { $r.page = [string]$j.html_url }; if ($r.tag -match '^v(\d+)$') { $r.num = [int]$matches[1] }
+    foreach ($a in @($j.assets)) { $nm = [string]$a.name
+      if ($nm -match '^BatteryMonitor-win-(.+)\.zip$') { $r.version = $matches[1]; $r.zip = [string]$a.browser_download_url } elseif ($nm -eq 'SHA256SUMS') { $r.sums = [string]$a.browser_download_url } }
+    if (-not $r.num -or -not $r.zip -or -not $r.sums -or (VersionCount $r.version) -ne $r.num) { $r.error = $r.tag + ': ' + (L 'upd_nopkg') }
+  } catch { $r.error = ErrText $_.Exception }
+  WriteUpd $UpdFile $r
+}
+# PowerShell 2.0 (.NET 3.5) has no ZipFile: the Windows shell unpacks the zip there.
+function Unzip([string]$zip, [string]$to) {
+  try { Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip, $to); return } catch {}
+  $sh = New-Object -ComObject Shell.Application; $sh.NameSpace($to).CopyHere($sh.NameSpace($zip).Items(), 0x14)
+}
+# Child: download, check, unpack, then the window quits and the installer runs (see above).
+function UpdInstall {
+  $st = @{ step = 'download'; version = ''; error = ''; t = (Get-Date).ToString('o') }; $quit = $false; $work = Join-Path $UpdDir 'new'
+  try {
+    $u = $null; if (Test-Path $UpdFile) { $u = FromJson (ReadText $UpdFile) }
+    if (-not $u -or $u.error -or -not $u.zip -or (VersionCount $AppVersion) -eq 0 -or [int]$u.num -le (VersionCount $AppVersion)) { throw (L 'upd_nocheck') }
+    $st.version = [string]$u.version; WriteUpd $UpdInstFile $st
+    if (Test-Path $work) { Remove-Item $work -Recurse -Force }; New-Item -ItemType Directory $work | Out-Null
+    $name = 'BatteryMonitor-win-' + $u.version + '.zip'; $zip = Join-Path $work $name; WebGet ([string]$u.zip) $zip
+    $want = ''; foreach ($line in (WebGet ([string]$u.sums) '').Split("`n")) { if ($line.Trim() -match '^([0-9a-fA-F]{64}) +\*?(\S+)$' -and $matches[2] -eq $name) { $want = $matches[1].ToLower() } }
+    $fs = [IO.File]::OpenRead($zip); try { $got = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($fs)).Replace('-', '').ToLower() } finally { $fs.Close() }
+    if (-not $want -or $got -ne $want) { throw (L 'upd_badsum') }
+    Unzip $zip $work; $pkg = Join-Path $work ('BatteryMonitor-' + $u.version); $ins = Join-Path $pkg 'install.ps1'; $new = Join-Path $pkg 'battery-monitor.ps1'
+    for ($i = 0; $i -lt 60 -and -not ((Test-Path $ins) -and (Test-Path $new) -and (Test-Path (Join-Path $pkg 'start.vbs'))); $i++) { Start-Sleep -Milliseconds 500 }
+    if (-not (Test-Path $ins) -or -not (Test-Path $new) -or -not (ReadText $new).Contains("`$AppVersion = '" + $u.version + "'")) { throw (L 'upd_badpkg') }
+    if (Test-Path $StateFile) { $st.step = 'cancelled'; throw 'cancelled' }   # a calibration started meanwhile: later
+    $st.step = 'install'; WriteUpd $UpdInstFile $st
+    $q = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\BatteryMonitorQuit'); [void]$q.Set(); $quit = $true
+    if ($WaitPid) { try { $p = [Diagnostics.Process]::GetProcessById($WaitPid); if (-not $p.WaitForExit(60000)) { $p.Kill(); [void]$p.WaitForExit(10000) } } catch {} }
+    $boot = [Environment]::GetFolderPath('Startup'); $logon = (Test-Path (Join-Path $boot 'Battery monitor.lnk')) -or (Test-Path (Join-Path $boot 'Moniteur de batterie.lnk'))
+    $global:LASTEXITCODE = 0; $out = @(& $ins -Quiet -Startup:$logon 2>&1)
+    if ($LASTEXITCODE) { throw ([string]::Join(' ', @($out | ForEach-Object { [string]$_ }))) }
+    $st.step = 'done'
+  } catch { if ($st.step -ne 'cancelled') { $st.step = 'failed'; $st.error = ErrText $_.Exception; LogError ('update: ' + $st.error) } }
+  $st.t = (Get-Date).ToString('o'); WriteUpd $UpdInstFile $st
+  try { if (Test-Path $work) { Remove-Item $work -Recurse -Force } } catch {}
+  if ($quit) { $vbs = Join-Path $InstallDir 'start.vbs'; if (Test-Path $vbs) { Start-Process (Join-Path $env:WINDIR 'System32\wscript.exe') ('"' + $vbs + '"' + $(if ($StartInTray) { ' -Tray' } else { '' })) } }
+}
+
 # ---------------------------------------------------------------- command-line modes
+if ($Update) { if (-not (Test-Path $UpdDir)) { New-Item -ItemType Directory $UpdDir | Out-Null }; if ($Update -eq 'check') { UpdCheck } else { UpdInstall }; exit }
 if ($PowerDump) { $all = PowerReadAll; foreach ($s in $Settings) { '{0,-14} AC {1,6}  DC {2,6}   {3}' -f $s.Set, $all[$s.Set].AC, $all[$s.Set].DC, (L $s.Key) }; exit }
 if ($BuildCalibration) {
   $pts = @(Import-Csv $BuildCalibration | Where-Object { $_.voltage_mV -and $_.time_laptop -ne 'unreachable' } | ForEach-Object { (New-Object PSObject -Property @{ T = [datetime]::ParseExact($_.time, 'HH:mm:ss', $null); V = [double]$_.voltage_mV / 1000; Pd = [double]$_.discharge_mW / 1000 }) })
@@ -1107,6 +1195,8 @@ if ($Once) {
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 # One monitor per session: a second start asks the running one to show its window, then quits.
 $showEvt = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\BatteryMonitorShow')
+# An update being installed asks the window to quit (the child installs, then starts the monitor again).
+$quitEvt = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, 'Local\BatteryMonitorQuit')
 if (-not $UiTest) { $created = $false; $script:single = New-Object Threading.Mutex($true, 'Local\BatteryMonitor', [ref]$created); if (-not $created) { [void]$showEvt.Set(); exit } }
 # Own taskbar identity, set before any window exists: without it the window is grouped under powershell.exe and shows
 # its icon. DestroyIcon frees the tray icons drawn at run time.
@@ -1138,8 +1228,8 @@ $pIco = New-Object Windows.Forms.PictureBox; $pIco.Location = New-Object Drawing
 $lV = NewLabel $form 58 4 330 36 18 $true; $lW = NewLabel $form 58 40 330 36 18 $true; $lA = NewLabel $form 10 78 380 30 13 $true
 $lnk = New-Object Windows.Forms.LinkLabel; $lnk.Location = New-Object Drawing.Point(10, 110); $lnk.Size = New-Object Drawing.Size(280, 18); $lnk.Font = New-Object Drawing.Font('Segoe UI', 9)
 $lnk.LinkColor = [Drawing.Color]::Black; $lnk.ActiveLinkColor = [Drawing.Color]::Black; $lnk.VisitedLinkColor = [Drawing.Color]::Black; $lnk.LinkBehavior = 'HoverUnderline'; $form.Controls.Add($lnk)
-# The version: date-<commits>-g<commit> of the scripts repository (set by make-package.sh), whole at the end of the
-# details; short, v<commits>, at the bottom right of the main window.
+# The version: date-<commits>-g<commit> of github.com/jolavillette/battery-monitor (set by make-package.sh), whole
+# at the end of the details; short, v<commits>, at the bottom right of the main window.
 function ShortVersion { $p = $AppVersion.Split('-'); if ($p.Count -ge 3) { 'v' + $p[1] + $(if ($AppVersion.EndsWith('-dirty')) { '+' } else { '' }) } else { $AppVersion } }
 $lVer = NewLabel $form 292 112 98 16 8 $false; $lVer.TextAlign = 'MiddleRight'; $lVer.ForeColor = [Drawing.Color]::DimGray; $lVer.Text = ShortVersion
 $pDet = New-Object Windows.Forms.Panel; $pDet.Location = New-Object Drawing.Point(0, 132); $pDet.Size = New-Object Drawing.Size(400, 190); $form.Controls.Add($pDet)
@@ -1160,6 +1250,44 @@ $cmLevel = New-Object Windows.Forms.ComboBox; $cmLevel.DropDownStyle = 'DropDown
 $cmLevel.Location = New-Object Drawing.Point(($cbCons.Right + 2), 187)
 $lnkOnce = New-Object Windows.Forms.LinkLabel; $lnkOnce.Location = New-Object Drawing.Point(28, 212); $lnkOnce.Size = New-Object Drawing.Size(360, 20); $lnkOnce.Font = New-Object Drawing.Font('Segoe UI', 9); $lnkOnce.Text = L 'cons_once'
 $lnkOnce.LinkColor = [Drawing.Color]::Black; $lnkOnce.ActiveLinkColor = [Drawing.Color]::Black; $lnkOnce.VisitedLinkColor = [Drawing.Color]::Black; $lnkOnce.LinkBehavior = 'HoverUnderline'; $pDet.Controls.Add($lnkOnce)
+# Updates (see "updates"): [x] check every day; [x] install automatically; [Check now] [Install vN] (when a newer
+# version is out); the state.
+$cbUpd = New-Object Windows.Forms.CheckBox; $cbUpd.Location = New-Object Drawing.Point(10, 0); $cbUpd.AutoSize = $true; $cbUpd.Text = L 'upd_check'; $cbUpd.Checked = $App.updCheck; $pDet.Controls.Add($cbUpd)
+$bUpdChk = NewButton $pDet 10 0 110 (L 'upd_now')
+$cbUpdAuto = New-Object Windows.Forms.CheckBox; $cbUpdAuto.Location = New-Object Drawing.Point(28, 0); $cbUpdAuto.AutoSize = $true; $cbUpdAuto.Text = L 'upd_auto'; $cbUpdAuto.Checked = $App.updInstall; $pDet.Controls.Add($cbUpdAuto)
+$lUpd = NewLabel $pDet 12 0 376 18 9 $false; $lUpd.AutoEllipsis = $true; $bUpdInst = NewButton $pDet 126 0 110 ''; $bUpdInst.Visible = $false
+$script:updChild = $null; $script:updMode = ''; $script:upd = $null; $script:updT = [datetime]::MinValue; $script:updInst = $null; $script:updInstT = [datetime]::MinValue; $script:updTried = ''
+function UpdBusy { return [bool]($script:updChild -and -not $script:updChild.HasExited) }
+function UpdNewer { $n = VersionCount $AppVersion; return [bool]($script:upd -and -not $script:upd.error -and $n -gt 0 -and [int]$script:upd.num -gt $n) }
+function UpdStart([string]$mode) {
+  if (UpdBusy) { return }; if (-not (Test-Path $UpdDir)) { New-Item -ItemType Directory $UpdDir | Out-Null }
+  $f = $Self; if ($mode -eq 'install') { $f = Join-Path $UpdDir 'updater.ps1'; Copy-Item $Self $f -Force }
+  $a = '-Sta -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $f + '" -Update ' + $mode + ' -Lang ' + $Lang
+  if ($mode -eq 'install') { $a += ' -WaitPid ' + $PID; if (-not $form.Visible) { $a += ' -Tray' } }
+  $psi = New-Object Diagnostics.ProcessStartInfo((Join-Path $PSHOME 'powershell.exe'), $a); $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+  $script:updChild = [Diagnostics.Process]::Start($psi); $script:updMode = $mode
+}
+# At each sample: the children's results, the daily check, the automatic install (one try per version and run, none
+# after a failed install of that version, again after a calibration that cancelled it), then the state shown.
+function UpdTick {
+  if (Test-Path $UpdFile) { $t = (Get-Item $UpdFile).LastWriteTimeUtc; if ($t -ne $script:updT) { try { $script:upd = FromJson (ReadText $UpdFile); $script:updT = $t } catch {} } }
+  if (Test-Path $UpdInstFile) { $t = (Get-Item $UpdInstFile).LastWriteTimeUtc; if ($t -ne $script:updInstT) { try { $script:updInst = FromJson (ReadText $UpdInstFile); $script:updInstT = $t } catch {} } }
+  $busy = UpdBusy; $cal = [bool](GetState); $u = $script:upd; $i = $script:updInst
+  if (-not $busy -and $i -and $i.step -eq 'cancelled') { $script:updTried = '' }   # tried again after the calibration
+  if ($App.updCheck -and -not $busy -and -not $UiTest) {
+    $last = [datetime]::MinValue; if ($App.updLast) { try { $last = [datetime]$App.updLast } catch {} }
+    if ((Get-Date) -lt $last -or ((Get-Date) - $last).TotalHours -ge 24) { $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; $busy = $true }
+  }
+  $new = UpdNewer; $failed = [bool]($new -and $i -and $i.step -eq 'failed' -and [string]$i.version -eq [string]$u.version)
+  if ($App.updCheck -and $App.updInstall -and $new -and -not $busy -and -not $cal -and -not $failed -and -not $UiTest -and $script:updTried -ne [string]$u.version) { $script:updTried = [string]$u.version; UpdStart 'install'; $busy = $true }
+  $mine = VersionCount $AppVersion
+  $lUpd.Text = if ($busy -and $script:updMode -eq 'install') { L 'upd_dl' $u.num } elseif ($busy) { L 'upd_checking' } elseif ($failed) { L 'upd_fail' $i.error }
+    elseif ($i -and $i.step -eq 'done' -and $mine -gt 0 -and (VersionCount ([string]$i.version)) -eq $mine -and (-not $u -or [datetime]$i.t -gt [datetime]$u.checked)) { L 'upd_done' $mine }
+    elseif (-not $u) { L 'upd_never' } elseif ($u.error) { L 'upd_err' $u.error } elseif ($mine -eq 0) { L 'upd_dev' $u.num }
+    elseif ($new -and $cal) { L 'upd_cal' $u.num } elseif ($new) { L 'upd_avail' $u.num } else { L 'upd_latest' $u.num ([datetime]$u.checked).ToString('g') }
+  $bUpdInst.Visible = $new; $bUpdInst.Enabled = -not $busy -and -not $cal; if ($new) { $bUpdInst.Text = L 'upd_install' $u.num }
+  $bUpdChk.Enabled = -not $busy; $cbUpdAuto.Enabled = $App.updCheck
+}
 # The rows under the paragraph follow its height (the advice and the notes wrap, 2 to 5 lines): the window grows or
 # shrinks with them.
 function DetLayout {
@@ -1169,6 +1297,7 @@ function DetLayout {
   $y += 34; $cbAlarm.Top = $y + 2; $nMargin.Left = $cbAlarm.Right; $nMargin.Top = $y; $lMargin.Left = $nMargin.Right + 2; $lMargin.Top = $y + 4
   $y += 28; $cbFull.Top = $y; $y += 26
   if ($script:consOk) { $cbCons.Top = $y; $cmLevel.Left = $cbCons.Right + 2; $cmLevel.Top = $y - 1; $lnkOnce.Top = $y + 24; $y += 48 }
+  $cbUpd.Top = $y; $y += 24; $cbUpdAuto.Top = $y; $y += 26; $bUpdChk.Top = $y; $bUpdInst.Top = $y; $y += 32; $lUpd.Top = $y; $y += 22
   $lVerFull.Top = $y; $y += 22
   if ($pDet.Height -ne $y) { $pDet.Height = $y }
   $h = if ($App.details) { 132 + $y } else { 132 }; if ($form.ClientSize.Height -ne $h) { $form.ClientSize = New-Object Drawing.Size(400, $h) }
@@ -1183,6 +1312,10 @@ $cbCons.Add_CheckedChanged({ $App.conserve = $cbCons.Checked; if (-not $App.cons
 $lnkOnce.Add_LinkClicked({ $script:fullOnce = $true; ApplyCons; Tick })
 $cmLevel.Add_SelectedIndexChanged({ $App.consLevel = 60 + 10 * $cmLevel.SelectedIndex; SaveApp; ApplyCons; Tick })
 $nMargin.Add_ValueChanged({ $App.margin = [int]$nMargin.Value; $script:MarginMin = $App.margin; SaveApp; Tick })
+$cbUpd.Add_CheckedChanged({ $App.updCheck = $cbUpd.Checked; SaveApp; UpdTick; DetLayout })
+$cbUpdAuto.Add_CheckedChanged({ $App.updInstall = $cbUpdAuto.Checked; SaveApp; UpdTick; DetLayout })
+$bUpdChk.Add_Click({ $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; UpdTick; DetLayout })
+$bUpdInst.Add_Click({ if (-not (GetState) -and (UpdNewer)) { UpdStart 'install'; UpdTick; DetLayout } })
 
 $cform = New-Object Windows.Forms.Form
 $cform.Text = L 'cal_title'; if ($appIcon) { $cform.Icon = $appIcon }; $cform.TopMost = $false; $cform.MaximizeBox = $false; $cform.MinimizeBox = $true; $cform.FormBorderStyle = 'FixedDialog'; $cform.ClientSize = New-Object Drawing.Size(560, 342); $cform.StartPosition = 'CenterScreen'
@@ -1734,6 +1867,7 @@ function Tick {
   } catch { $form.BackColor = $colors.grey; $lV.Text = L 'read_error'; $lW.Text = ''; $err = '{0} [L{1}]' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber; $lT.Text = $err
     # Each new error once in errors.log (version, line): enough to find it on a PC out of reach.
     if ($err -ne $script:lastErr) { $script:lastErr = $err; LogError $err }; $lA.Text = ''; try { TrayShow (L 'read_error') $null 'grey'; BigIcon $null 'grey' $false } catch {} }
+  try { UpdTick } catch { $ue = 'update: ' + $_.Exception.Message; if ($ue -ne $script:lastUpdErr) { $script:lastUpdErr = $ue; LogError $ue } }
   DetLayout
 }
 # At start-up, a calibration still "recording" with Windows booted since its last point means the battery cut the power:
@@ -1781,6 +1915,8 @@ $script:lineStatus = [Windows.Forms.SystemInformation]::PowerStatus.PowerLineSta
 $acTimer = New-Object Windows.Forms.Timer; $acTimer.Interval = 1000
 $acTimer.Add_Tick({
   if ($showEvt.WaitOne(0)) { ShowMain }
+  if ($quitEvt.WaitOne(0)) { $form.Close(); return }
+  if ($script:updChild -and $script:updChild.HasExited) { $script:updChild = $null; try { UpdTick } catch {}; DetLayout }   # a check or a failed install just ended
   $ls = [Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus
   if ($ls -ne $script:lineStatus) { $script:lineStatus = $ls; $script:recheck = 3; Tick }
   elseif ($script:recheck -gt 0) { $script:recheck--; if ($script:recheck -eq 0) { Tick } }

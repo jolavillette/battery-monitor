@@ -18,8 +18,10 @@
 // app's own log through the monitor, at its times, and prints what it shows and learns; use it with BM_DIR).
 // BM_FAKE="V,I,ac,pct[,min[,W]]" replaces the battery (I in A, negative on battery; min: macOS's time to full; W: what
 // the Mac itself draws on mains, the charger then gives W plus the charge).
+// Updates: Details > "Check for updates every day" and "Install them automatically", both off by default (see "updates").
 // Developer guide (build, install, data files, design, tests): DEVELOPMENT.md next to battery-monitor.ps1.
 import AppKit
+import CryptoKit
 import IOKit
 import IOKit.ps
 import IOKit.pwr_mgt
@@ -123,6 +125,13 @@ let Texts: [String: [String: String]] = [
   "alarm_snooze": "Remind me in 5 min", "alarm_ok": "Got it",
   "set_alarm": "Alarm", "set_margin": "min before the estimated end", "set_full_sound": "Sound when the battery is full",
   "set_login": "Open at login (in the menu bar)", "login_q": "Open the monitor at each login? (it goes to the menu bar, next to the clock)", "yes": "Yes", "no": "No",
+  "upd_check": "Check for updates every day (GitHub)", "upd_auto": "Install them automatically", "upd_now": "Check now", "upd_install": "Install v{0}",
+  "upd_download": "Download v{0}", "upd_never": "Updates: not checked yet", "upd_checking": "Checking for updates...",
+  "upd_latest": "Up to date: v{0} is the latest (checked {1})", "upd_avail": "Version v{0} is available",
+  "upd_cal": "Version v{0} is available: it installs after the calibration", "upd_dev": "Development build: the latest release is v{0}",
+  "upd_err": "Update check failed: {0}", "upd_dl": "Downloading and installing v{0}...", "upd_fail": "Update failed: {0}", "upd_done": "Updated to v{0}",
+  "upd_nopkg": "no Mac package in this release", "upd_badsum": "the download does not match SHA256SUMS",
+  "upd_badpkg": "the package is not the expected version", "upd_badjson": "unexpected answer from GitHub",
  ],
  "fr": [
   "title": "Moniteur de batterie", "onac_charging": "Sur secteur, en charge", "onac_full": "Sur secteur, batterie pleine", "onac_idle": "Sur secteur, pas en charge", "full_big": "Charge terminée",
@@ -175,6 +184,13 @@ let Texts: [String: [String: String]] = [
   "alarm_snooze": "Rappelle-moi dans 5 min", "alarm_ok": "J'ai compris",
   "set_alarm": "Alarme", "set_margin": "min avant la fin estimée", "set_full_sound": "Son quand la batterie est pleine",
   "set_login": "Ouvrir à l'ouverture de session (dans la barre des menus)", "login_q": "Ouvrir le moniteur à chaque ouverture de session ? (il se met dans la barre des menus, à côté de l'horloge)", "yes": "Oui", "no": "Non",
+  "upd_check": "Chercher les mises à jour chaque jour (GitHub)", "upd_auto": "Les installer automatiquement", "upd_now": "Vérifier", "upd_install": "Installer v{0}",
+  "upd_download": "Télécharger v{0}", "upd_never": "Mises à jour : pas encore vérifié", "upd_checking": "Recherche de mise à jour...",
+  "upd_latest": "À jour : v{0} est la dernière (vérifié {1})", "upd_avail": "La version v{0} est disponible",
+  "upd_cal": "La version v{0} est disponible : elle s'installera après l'étalonnage", "upd_dev": "Version de développement : la dernière publiée est v{0}",
+  "upd_err": "Échec de la recherche de mise à jour : {0}", "upd_dl": "Téléchargement et installation de v{0}...", "upd_fail": "Échec de la mise à jour : {0}",
+  "upd_done": "Mis à jour en v{0}", "upd_nopkg": "pas de paquet Mac dans cette version", "upd_badsum": "le téléchargement ne correspond pas à SHA256SUMS",
+  "upd_badpkg": "le paquet n'est pas la version attendue", "upd_badjson": "réponse inattendue de GitHub",
  ],
 ]
 var nfCache: [Int: NumberFormatter] = [:]
@@ -1121,8 +1137,8 @@ let pIco = NSImageView(frame: NSRect(x: 10, y: 6, width: 40, height: 68)); fv.ad
 let lV = label(fv, 58, 6, 336, 32, 22, true), lW = label(fv, 58, 42, 336, 32, 22, true), lA = label(fv, 10, 80, 384, 26, 16, true)
 let lnk = linkButton(fv) { App["details"] = !appBool("details"); saveApp(); showDetails() }
 lnk.frame = NSRect(x: 8, y: 108, width: 280, height: 20)
-// The version: date-<commits>-g<commit> of the scripts repository (set by make-app.sh), whole at the end of the details;
-// short, v<commits>, at the bottom right of the main window.
+// The version: date-<commits>-g<commit> of github.com/jolavillette/battery-monitor (set by make-app.sh), whole at
+// the end of the details; short, v<commits>, at the bottom right of the main window.
 func shortVersion() -> String { let p = AppVersion.split(separator: "-"); return p.count >= 3 ? "v" + p[1] + (AppVersion.hasSuffix("-dirty") ? "+" : "") : AppVersion }
 let lVer = label(fv, 292, 111, 100, 16, 11, false); lVer.alignment = .right; lVer.textColor = .darkGray; lVer.stringValue = shortVersion()
 let pDet = Flipped(frame: NSRect(x: 0, y: 132, width: 400, height: 190)); fv.addSubview(pDet)
@@ -1142,6 +1158,150 @@ on(sMargin) { setMargin(sMargin.integerValue) }; on(nMargin) { setMargin(nMargin
 let cbFull = checkbox(pDet, L("set_full_sound"), App["fullSound"] as? Bool ?? true) { v in App["fullSound"] = v; saveApp() }
 let cbLogin = checkbox(pDet, L("set_login"), exists(AgentFile)) { v in setLogin(v) }
 let lVerFull = label(pDet, 12, 0, 376, 16, 11, false); lVerFull.textColor = .darkGray; lVerFull.stringValue = L("ver_full", AppVersion)
+// ---- updates
+// New versions come from the releases of github.com/jolavillette/battery-monitor: tag v<commits>, assets
+// BatteryMonitor-mac-<version>.dmg, the Windows zip and SHA256SUMS. Two settings, both off by default: updCheck asks
+// GitHub once a day, updInstall then installs a newer version by itself; Details also has "Check now" and "Install vN".
+// The last check and the last install are kept in update/latest.json and update/install.json. A development build (no
+// commit count, or -dirty) is never replaced, and nothing installs during a calibration.
+// An install downloads SHA256SUMS and the disk image, checks its SHA-256, copies the app out of it next to the running
+// one (.BatteryMonitor-new.app) and checks its signature and version; then the two bundles swap names, a shell waits for
+// this process to end, opens the new app (in the menu bar if the window was hidden) and removes the old bundle. An app
+// that cannot replace itself (its folder is not writable, or it does not run from a .app) offers "Download vN": the
+// release page in the browser.
+let UpdRepo = "jolavillette/battery-monitor"
+let UpdDir = P("update"), UpdFile = P("update/latest.json"), UpdInstFile = P("update/install.json")
+var updInfo = readJsonDict(UpdFile), updInst = readJsonDict(UpdInstFile), updBusy = "", updTried = "", updNew = false
+// [x] check every day; [x] install automatically; [Check now] [Install vN]; the state.
+let cbUpd = checkbox(pDet, L("upd_check"), appBool("updCheck")) { v in App["updCheck"] = v; saveApp(); updTick() }
+let cbUpdAuto = checkbox(pDet, L("upd_auto"), appBool("updInstall")) { v in App["updInstall"] = v; saveApp(); updTick() }
+let bUpdChk = button(pDet, 6, 0, 140, L("upd_now")) { App["updLast"] = iso(Date()); saveApp(); updCheck() }
+let bUpdInst = button(pDet, 150, 0, 140, "") { updInstall() }
+let lUpd = label(pDet, 12, 0, 376, 16, 12, false)
+func versionCount(_ v: String) -> Int { let p = v.split(separator: "-"); return p.count >= 3 && !v.hasSuffix("-dirty") ? Int(p[1]) ?? 0 : 0 }
+func updNum() -> Int { updInfo?["num"] as? Int ?? 0 }
+func updNewer() -> Bool { let n = versionCount(AppVersion); return updInfo != nil && (updInfo?["error"] as? String ?? "").isEmpty && n > 0 && updNum() > n }
+func updCanInstall() -> Bool { let b = Bundle.main.bundlePath; return b.hasSuffix(".app") && fm.isWritableFile(atPath: (b as NSString).deletingLastPathComponent) }
+func httpGet(_ url: String, _ done: @escaping (Data?, String?) -> Void) {
+  guard let u = URL(string: url) else { done(nil, "URL: " + url); return }
+  var rq = URLRequest(url: u, timeoutInterval: 30); rq.setValue("BatteryMonitor/" + AppVersion, forHTTPHeaderField: "User-Agent")
+  rq.setValue("application/vnd.github+json, */*", forHTTPHeaderField: "Accept")
+  URLSession.shared.dataTask(with: rq) { d, r, e in
+    let code = (r as? HTTPURLResponse)?.statusCode ?? 0, err = e?.localizedDescription ?? (code == 200 ? nil : "HTTP \(code)")
+    DispatchQueue.main.async { done(err == nil ? d : nil, err) }
+  }.resume()
+}
+func runTool(_ exe: String, _ args: [String]) -> String? {
+  let p = Process(), pipe = Pipe(); p.executableURL = URL(fileURLWithPath: exe); p.arguments = args; p.standardOutput = pipe; p.standardError = pipe
+  do { try p.run() } catch { return error.localizedDescription }
+  let out = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+  return p.terminationStatus == 0 ? nil : (exe as NSString).lastPathComponent + ": " + (String(data: out, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+}
+func updCheck() {
+  if !updBusy.isEmpty { return }; updBusy = "check"; updShow()
+  httpGet("https://api.github.com/repos/\(UpdRepo)/releases/latest") { d, err in
+    var r: [String: Any] = ["checked": iso(Date()), "num": 0, "version": "", "dmg": "", "sums": "", "page": "https://github.com/\(UpdRepo)/releases", "error": ""]
+    if let err = err { r["error"] = err }
+    else if let d = d, let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+      let tag = j["tag_name"] as? String ?? "", num = tag.hasPrefix("v") ? Int(tag.dropFirst()) ?? 0 : 0; r["num"] = num
+      if let h = j["html_url"] as? String { r["page"] = h }
+      var ver = "", dmg = "", sums = ""
+      for a in j["assets"] as? [[String: Any]] ?? [] {
+        let nm = a["name"] as? String ?? "", url = a["browser_download_url"] as? String ?? ""
+        if nm.hasPrefix("BatteryMonitor-mac-") && nm.hasSuffix(".dmg") { ver = String(nm.dropFirst(19).dropLast(4)); dmg = url } else if nm == "SHA256SUMS" { sums = url }
+      }
+      r["version"] = ver; r["dmg"] = dmg; r["sums"] = sums
+      if num == 0 || dmg.isEmpty || sums.isEmpty || versionCount(ver) != num { r["error"] = tag + ": " + L("upd_nopkg") }
+    } else { r["error"] = L("upd_badjson") }
+    try? fm.createDirectory(atPath: UpdDir, withIntermediateDirectories: true); writeJsonDict(UpdFile, r); updInfo = r; updBusy = ""; updTick()
+  }
+}
+func updDone(_ step: String, _ ver: String, _ err: String) {
+  let st: [String: Any] = ["step": step, "version": ver, "error": err, "t": iso(Date())]; try? fm.createDirectory(atPath: UpdDir, withIntermediateDirectories: true)
+  writeJsonDict(UpdInstFile, st); updInst = st; if step == "failed" { logError("update: " + err) }
+}
+func updInstall() {
+  guard updBusy.isEmpty, updNewer(), getState() == nil, let u = updInfo else { return }
+  if !updCanInstall() { if let url = URL(string: u["page"] as? String ?? "") { NSWorkspace.shared.open(url) }; return }
+  let ver = u["version"] as? String ?? "", name = "BatteryMonitor-mac-\(ver).dmg"
+  func fail(_ m: String) { updBusy = ""; updDone("failed", ver, m); updTick() }
+  updBusy = "install"; updShow()
+  httpGet(u["sums"] as? String ?? "") { sd, e1 in
+    guard let sd = sd, let sums = String(data: sd, encoding: .utf8) else { fail(e1 ?? "SHA256SUMS"); return }
+    var want = ""
+    for line in sums.split(separator: "\n") { let f = line.split(separator: " "); if f.count == 2 && (f[1] == name || f[1] == "*" + name) { want = f[0].lowercased() } }
+    httpGet(u["dmg"] as? String ?? "") { dd, e2 in
+      guard let dd = dd else { fail(e2 ?? name); return }
+      let got = SHA256.hash(data: dd).map { String(format: "%02x", $0) }.joined()
+      if want.isEmpty || got != want { fail(L("upd_badsum")); return }
+      DispatchQueue.global().async {
+        let e3 = updUnpack(dd, name, ver)
+        DispatchQueue.main.async {
+          if let m = e3 { fail(m) }
+          else if getState() != nil {   // a calibration started meanwhile: tried again after it
+            removeFile((Bundle.main.bundlePath as NSString).deletingLastPathComponent + "/.BatteryMonitor-new.app"); updBusy = ""; updTried = ""; updTick()
+          } else { updSwap(ver) }
+        }
+      }
+    }
+  }
+}
+// Off the main thread: the checked disk image into .BatteryMonitor-new.app next to the running app, checked.
+func updUnpack(_ data: Data, _ name: String, _ ver: String) -> String? {
+  let dmg = UpdDir + "/" + name, mp = UpdDir + "/mnt", cur = Bundle.main.bundlePath
+  let fresh = (cur as NSString).deletingLastPathComponent + "/.BatteryMonitor-new.app"
+  try? fm.createDirectory(atPath: mp, withIntermediateDirectories: true)
+  do { try data.write(to: URL(fileURLWithPath: dmg)) } catch { return error.localizedDescription }
+  defer { removeFile(dmg) }
+  if exists(mp + "/BatteryMonitor.app") { _ = runTool("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mp]) }   // left by an earlier try
+  if let e = runTool("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mp, dmg]) { return e }
+  defer { _ = runTool("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mp]) }
+  removeFile(fresh)
+  if let e = runTool("/usr/bin/ditto", [mp + "/BatteryMonitor.app", fresh]) { removeFile(fresh); return e }
+  if let e = runTool("/usr/bin/codesign", ["--verify", "--strict", fresh]) { removeFile(fresh); return e }
+  if NSDictionary(contentsOfFile: fresh + "/Contents/Info.plist")?["CFBundleShortVersionString"] as? String != ver { removeFile(fresh); return L("upd_badpkg") }
+  return nil
+}
+func updSwap(_ ver: String) {
+  let cur = Bundle.main.bundlePath, dir = (cur as NSString).deletingLastPathComponent
+  let fresh = dir + "/.BatteryMonitor-new.app", old = dir + "/.BatteryMonitor-old.app"
+  removeFile(old)
+  do { try fm.moveItem(atPath: cur, toPath: old); try fm.moveItem(atPath: fresh, toPath: cur) }
+  catch { if !exists(cur) { try? fm.moveItem(atPath: old, toPath: cur) }; removeFile(fresh); updBusy = ""; updDone("failed", ver, error.localizedDescription); updTick(); return }
+  updDone("done", ver, "")
+  let hidden = !form.isVisible
+  let sh = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.3; done; /usr/bin/open " + (hidden ? "-g " : "") + "-a \"$0\"" + (hidden ? " --args --tray" : "") + "; rm -rf \"$1\""
+  let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", sh, cur, old]
+  do { try p.run() } catch { logError("update: relaunch: \(error.localizedDescription)") }
+  NSApp.terminate(nil)
+}
+// At each sample: the daily check, the automatic install (one try per version and run, none after a failed install of
+// that version), then the state shown.
+func updTick() {
+  if OptShot == nil && OptReplay == nil && updBusy.isEmpty {
+    if appBool("updCheck") {
+      let last = parseIso(App["updLast"] as? String) ?? .distantPast
+      if Date() < last || Date().timeIntervalSince(last) >= 86400 { App["updLast"] = iso(Date()); saveApp(); updCheck(); return }
+    }
+    let ver = updInfo?["version"] as? String ?? ""
+    if appBool("updCheck") && appBool("updInstall") && updNewer() && !updFailed() && updCanInstall() && getState() == nil && updTried != ver { updTried = ver; updInstall(); return }
+  }
+  updShow()
+}
+func updFailed() -> Bool { updNewer() && updInst?["step"] as? String == "failed" && updInst?["version"] as? String == updInfo?["version"] as? String }
+func updShow() {
+  let u = updInfo, mine = versionCount(AppVersion), new = updNewer(), cal = getState() != nil, num = updNum(), err = u?["error"] as? String ?? ""
+  let checked = parseIso(u?["checked"] as? String)
+  var t = ""
+  if updBusy == "install" { t = L("upd_dl", num) } else if updBusy == "check" { t = L("upd_checking") } else if updFailed() { t = L("upd_fail", updInst?["error"] as? String ?? "") }
+  else if updInst?["step"] as? String == "done", mine > 0, versionCount(updInst?["version"] as? String ?? "") == mine,
+          (parseIso(updInst?["t"] as? String) ?? .distantPast) > (checked ?? .distantPast) { t = L("upd_done", mine) }
+  else if u == nil { t = L("upd_never") } else if !err.isEmpty { t = L("upd_err", err) } else if mine == 0 { t = L("upd_dev", num) }
+  else if new && cal { t = L("upd_cal", num) } else if new { t = L("upd_avail", num) } else { t = L("upd_latest", num, stamp(checked ?? Date(), "dd/MM HH:mm")) }
+  lUpd.stringValue = t; updNew = new; bUpdInst.isHidden = !new; bUpdInst.isEnabled = updBusy.isEmpty && !cal
+  bUpdInst.title = L(updCanInstall() ? "upd_install" : "upd_download", num); bUpdChk.isEnabled = updBusy.isEmpty; cbUpdAuto.isEnabled = appBool("updCheck")
+  if form.isVisible || OptShot != nil { detLayout() }
+}
 // The rows under the paragraph follow its height: the window grows or shrinks with them.
 func detLayout() {
   let t = [lT, lN].filter { !$0.isEmpty }.joined(separator: "\n\n"); if lInfo.stringValue != t { lInfo.stringValue = t }
@@ -1149,7 +1309,10 @@ func detLayout() {
   var y = lInfo.frame.maxY + 6; bCal.frame.origin.y = y; bCur.frame.origin.y = y
   y += 38; cbAlarm.frame.origin = NSPoint(x: 10, y: y + 2); nMargin.frame.origin = NSPoint(x: cbAlarm.frame.maxX + 4, y: y)
   sMargin.frame.origin = NSPoint(x: nMargin.frame.maxX + 1, y: y); lMargin.frame.origin = NSPoint(x: sMargin.frame.maxX + 4, y: y + 3)
-  y += 28; cbFull.frame.origin = NSPoint(x: 10, y: y); y += 24; cbLogin.frame.origin = NSPoint(x: 10, y: y); y += 28
+  y += 28; cbFull.frame.origin = NSPoint(x: 10, y: y); y += 24; cbLogin.frame.origin = NSPoint(x: 10, y: y); y += 24
+  cbUpd.frame.origin = NSPoint(x: 10, y: y); y += 24; cbUpdAuto.frame.origin = NSPoint(x: 28, y: y); y += 26
+  bUpdChk.frame.origin.y = y; bUpdInst.frame.origin.y = y; y += 36
+  lUpd.frame.size.height = fitHeight(lUpd); lUpd.frame.origin = NSPoint(x: 12, y: y); y += lUpd.frame.height + 10
   lVerFull.frame.origin = NSPoint(x: 12, y: y - 2); y += 20
   if pDet.frame.height != y { pDet.frame.size.height = y }
   setContentHeight(form, appBool("details") ? 132 + y : 132)
@@ -1708,7 +1871,7 @@ if let rp = OptReplay {
   print("in use: \(cal.map { "\(num($0.energy_Wh, 2)) Wh, \(num($0.r_ohm ?? 0, 2)) ohm" } ?? "none") | note: " + noteText().replacingOccurrences(of: "\n", with: " | "))
   exit(0)
 }
-showDetails(); tick()
+showDetails(); tick(); updTick()
 
 if let dir = OptShot {
   // Test drawing: every window into PNG files, then a summary line, then quit.
@@ -1733,5 +1896,5 @@ if Bundle.main.bundlePath.hasSuffix(".app") && !appBool("loginAsked") && !OptTra
 }
 if exists(AgentFile) { setLogin(true) }   // the app may have moved since: the agent follows it
 if !OptTray { showMain() }
-let timer = Timer.scheduledTimer(withTimeInterval: SampleSec, repeats: true) { _ in tick() }
+let timer = Timer.scheduledTimer(withTimeInterval: SampleSec, repeats: true) { _ in tick(); updTick() }
 app.run()

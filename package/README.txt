@@ -26,6 +26,8 @@ Install
 3. Answer the question about starting at logon.
 No administrator rights needed. The program goes to %LOCALAPPDATA%\Programs\BatteryMonitor, with a shortcut in the
 Start menu and on the desktop. Running install.cmd of a newer version updates it and keeps everything learned.
+Or let the monitor do it: Details > "Check for updates every day (GitHub)", then "Install them automatically" if you
+like. Both are off at first; each download is checked against the release's SHA256SUMS.
 
 Use
 ---

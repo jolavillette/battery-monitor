@@ -27,8 +27,9 @@ Install
    After that it opens normally.
 4. Answer the question about opening it at each login.
 No administrator rights needed.
-Update: quit the monitor (right click its icon in the menu bar > Quit), then replace the app in Applications with the
-new one. The calibrations are kept.
+Update: tick Details > "Check for updates every day (GitHub)", then "Install them automatically" if you like (both are
+off at first; each download is checked against the release's SHA256SUMS). By hand: quit the monitor (right click its
+icon in the menu bar > Quit), then replace the app in Applications with the new one. The calibrations are kept.
 
 Use
 ---

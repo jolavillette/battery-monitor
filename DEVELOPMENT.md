@@ -52,6 +52,9 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
   signature (Gatekeeper asks once without a Developer ID), dmg in `dist/`.
 - **Mac test binary**: `swiftc -O mac/BatteryMonitor.swift -o bm`, then `./bm --once`, or `BM_DIR=<test folder> ./bm`
   to keep away from the real data.
+- **Release**: tag `v<commit count>` on the commit the packages were built from, with three files: both packages and
+  `SHA256SUMS` (`cd dist && sha256sum BatteryMonitor-win-<v>.zip BatteryMonitor-mac-<v>.dmg > SHA256SUMS`). The apps'
+  update check needs all three (section 5.8).
 
 ## 4. Data files (in the data folder)
 
@@ -64,7 +67,8 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 | `calibration-run.csv`, `calibration-state.json` | A calibration under way. |
 | `discharge-learning.json` | "Segs": what each stay on battery or charge to full taught (k, w, r, x, p). |
 | `charge-state.json` | The energy count on mains and a charge learning under way, saved every tick (restored if under 10 min old). |
-| `settings.json` | User settings, and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `topRunScan`. A new migration gets a new flag. |
+| `update/latest.json`, `update/install.json` | The last update check (newest release, its files, or the error) and the last install (step, version, error). |
+| `settings.json` | User settings (`updCheck`, `updInstall` and `updLast` for the updates), and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `topRunScan`. A new migration gets a new flag. |
 | `errors.log` | Errors the app caught. |
 | `power-backup.json` (Windows) | Power settings saved before a calibration changed them. |
 
@@ -185,6 +189,30 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 - **Explanation.** A few lines under each chart (texts `cur_x_day`, `cur_x_bat`) say how to read it.
 - **The chart classes.** `ChartView` (Swift) and `MiniChart` (C#) support three value axes, dash patterns, NaN breaks
   and series without a legend entry.
+
+### 5.8 Updates
+
+- **Source.** The releases of this repository: tag `v<commit count>`, assets `BatteryMonitor-win-<version>.zip`,
+  `BatteryMonitor-mac-<version>.dmg` and `SHA256SUMS`. The apps read
+  `https://api.github.com/repos/jolavillette/battery-monitor/releases/latest`; a release without its platform's package
+  or `SHA256SUMS`, or whose tag is not the package's commit count, shows as a failed check.
+- **Settings.** `updCheck` asks once a day (`updLast`: the last time), `updInstall` then installs a newer version by
+  itself (only with `updCheck`). Both are off by default, so the app makes no network request until the user ticks one
+  or clicks "Check now". A development build (`dev`, or `-dirty`) is never replaced; nothing installs during a
+  calibration; an automatic install that failed is not tried again for that version ("Install vN" still is).
+- **Windows.** The network work runs in a child PowerShell (`-Update check|install`), so the window never waits on it.
+  The window reads `update\latest.json` and `update\install.json` at each sample, and once a child ended. The install
+  child runs from a copy, `update\updater.ps1` (`install.ps1` stops every process of the installed script): it
+  downloads the zip and `SHA256SUMS`, checks the SHA-256, unpacks, checks the version inside, then sets the event
+  `Local\BatteryMonitorQuit` and the window closes as by Quit. The child then runs the package's `install.ps1 -Quiet`,
+  with `-Startup` when the logon shortcut existed, and starts `start.vbs` again (`-Tray` if the window was hidden): the
+  new version, or the old one if the installer failed. GitHub needs TLS 1.2: Windows 7 has it only with its .NET update.
+- **Mac.** In the app: URLSession, then off the main thread `hdiutil attach` of the checked dmg, `ditto` of the app to
+  `.BatteryMonitor-new.app` next to the running one, `codesign --verify --strict` and the version in its Info.plist.
+  The bundles swap names (the old one becomes `.BatteryMonitor-old.app`); a `/bin/sh` waits for the app's process to
+  end, runs `open -a` on the new one (`-g`, `--args --tray` if the window was hidden) and removes the old bundle. An app
+  that cannot replace itself (its folder is not writable, or it does not run from a `.app`) shows "Download vN"
+  instead, which opens the release page.
 
 ## 6. Tests
 

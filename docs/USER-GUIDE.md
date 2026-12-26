@@ -45,8 +45,8 @@ When the time left falls under the alarm margin, a window asks to plug the charg
   - internal resistance and cycles, followed over time; the trend appears after a month of measurements.
 - **Buttons**: Calibrate... (section 4), Curves... (section 5), and on Windows Power settings... (what a calibration
   changes for its duration).
-- **Settings**: the alarm and its margin, a sound when the battery is full, opening at logon. On Lenovo IdeaPad and
-  Legion laptops, the battery saver: stop charging at 60, 70 or 80 % on mains.
+- **Settings**: the alarm and its margin, a sound when the battery is full, opening at logon, the updates (section 6).
+  On Lenovo IdeaPad and Legion laptops, the battery saver: stop charging at 60, 70 or 80 % on mains.
 
 ## 4. Calibrate
 
@@ -97,7 +97,23 @@ Each curve is the mean of what the app measured on your battery.
 The day as the app measured it (here on Windows): the voltage on the left, the power drawn from the battery and the
 charge power on the right. There is no line while the machine slept or was off: nothing is known meanwhile.
 
-## 6. Questions
+## 6. Updates
+
+At the bottom of the details:
+
+- **Check for updates every day (GitHub)**: once a day the app asks this project's GitHub page for its newest release,
+  and says under the buttons whether a newer version is out.
+- **Install them automatically**: a newer version found is then downloaded and installed by itself, and the app starts
+  again (hidden if it was hidden).
+- **Check now** asks at once; **Install vN** appears when a newer version is out.
+
+Both boxes are off at first: until you tick one or click Check now, the app makes no network request at all. Each
+download is checked against the release's `SHA256SUMS` before anything is replaced, the calibrations and the learning
+are kept, and nothing installs during a calibration. A version built from the source ("dev") is never replaced. On a
+Mac the app must sit in a folder you can write to (Applications, on an administrator account); otherwise the button is
+"Download vN" and opens the release page.
+
+## 7. Questions
 
 - **The app and the system's percentage disagree.** Expected on a worn battery: that is the point of the app. The
   system's gauge often drifts; the app reads the voltage and power itself, against your calibration.
