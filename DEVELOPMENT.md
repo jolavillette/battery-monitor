@@ -68,7 +68,7 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
 | `discharge-learning.json` | "Segs": what each stay on battery or charge to full taught (k, w, r, x, p). |
 | `charge-state.json` | The energy count on mains and a charge learning under way, saved every tick (restored if under 10 min old). |
 | `update/latest.json`, `update/install.json` | The last update check (newest release, its files, or the error) and the last install (step, version, error). |
-| `settings.json` | User settings (`updCheck`, `updInstall` and `updLast` for the updates), and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `topRunScan`. A new migration gets a new flag. |
+| `settings.json` | User settings (`lang`: `en`, `fr` or empty for the system's; `updCheck`, `updInstall` and `updLast` for the updates), and one-time migration flags: `autoCalScan`, `chargeScan`, `curvesAtPower`, `currentScan`, `chargeMean`, `chargeVScan`, `topRunScan`. A new migration gets a new flag. |
 | `errors.log` | Errors the app caught. |
 | `power-backup.json` (Windows) | Power settings saved before a calibration changed them. |
 
@@ -213,6 +213,20 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
   end, runs `open -a` on the new one (`-g`, `--args --tray` if the window was hidden) and removes the old bundle. An app
   that cannot replace itself (its folder is not writable, or it does not run from a `.app`) shows "Download vN"
   instead, which opens the release page.
+
+### 5.9 Settings window (Details > Settings...)
+
+- **Contents.** Language, alarm and margin, full charge sound, opening at logon, the battery saver (Lenovo, Windows),
+  Power settings... (Windows), the updates and the full version. Details keeps the figures, Calibrate..., Curves...,
+  Settings... and "Charge to 100 % this time". The window hides on close; it is laid out again at each opening
+  (`SetLayout` / `setLayout`), since its rows depend on the machine and on the update state.
+- **Language.** `lang` in `settings.json` (`en`, `fr`, or empty for the system's) is read before the system language;
+  `-Lang` on Windows still wins. A change saves it and restarts the app: Windows starts a hidden PowerShell that waits
+  for the window's process to end, then runs `start.vbs`; the Mac runs a `/bin/sh` that waits for the app's process to
+  end, then `open -a` on the bundle.
+- **Start at logon (Windows).** The box shows whether a shortcut is in the Startup folder (`Battery monitor.lnk` or
+  `Moniteur de batterie.lnk`, the name `install.ps1` gives it); ticking it writes the shortcut, `wscript start.vbs
+  -Tray`, unticking removes both names.
 
 ## 6. Tests
 

@@ -28,9 +28,9 @@ Installer
 3. Réponds à la question sur le lancement à l'ouverture de session.
 Pas besoin de droits administrateur. Le programme va dans %LOCALAPPDATA%\Programs\BatteryMonitor, avec un raccourci
 dans le menu Démarrer et sur le bureau. Relancer install.cmd d'une version plus récente met à jour sans rien perdre.
-Ou laisse le moniteur le faire : Détails > « Chercher les mises à jour chaque jour (GitHub) », puis si tu veux « Les
-installer automatiquement ». Les deux sont décochés au départ ; chaque téléchargement est vérifié avec le SHA256SUMS
-de la version.
+Ou laisse le moniteur le faire : Détails > Réglages... > « Chercher les mises à jour chaque jour (GitHub) », puis si tu
+veux « Les installer automatiquement ». Les deux sont décochés au départ ; chaque téléchargement est vérifié avec le
+SHA256SUMS de la version.
 
 Utilisation
 -----------
@@ -39,15 +39,16 @@ notification) la range ou la rouvre. La croix ferme le moniteur. La fenêtre mon
 le portable est sur secteur, la tension, le courant et la puissance, l'énergie restante et l'autonomie, puis l'heure
 de fin : « Pleine dans 1 h 20, à 15:30 » en charge, « Vide dans 2 h 10, à 17:05 » sur batterie. Sur secteur, Windows
 ne donne que la charge de la batterie, pas la consommation du portable : batterie pleine ou arrêtée au niveau choisi,
-la fenêtre montre sa tension et « batterie au repos ». « Détails » déplie le reste : étalonnage, réglages, et
-« Courbes... » (tension et puissance d'une journée ; tensions en décharge et en charge, puissance et courant de charge
-selon l'énergie dans la batterie, avec une courte explication sous chaque graphique).
+la fenêtre montre sa tension et « batterie au repos ». « Détails » déplie le reste : étalonnage, « Réglages... »
+(langue, alarme, lancement à l'ouverture de session, mises à jour) et « Courbes... » (tension et puissance d'une
+journée ; tensions en décharge et en charge, puissance et courant de charge selon l'énergie dans la batterie, avec une
+courte explication sous chaque graphique).
 Batterie ménagée (portables Lenovo IdeaPad et Legion) : sur secteur, le moniteur peut arrêter la charge à 60, 70 ou
 80 % ; le portable marche sur le secteur et la batterie s'use moins vite (60 % est le mieux, 80 % un bon compromis qui
 laisse plus d'autonomie). Il le propose quand la batterie est restée pleine 2 heures sur secteur ; le réglage est dans
-Détails, avec « Charger à 100 % cette fois » avant de partir sur batterie. Il passe par le même pilote que Lenovo
-Vantage. Pour 70 et 80 %, c'est le moniteur qui arrête la charge : s'il est fermé, la batterie reste où elle est.
-Les autres portables n'ont pas ce réglage.
+Réglages..., et « Charger à 100 % cette fois » dans Détails avant de partir sur batterie. Il passe par le même pilote
+que Lenovo Vantage. Pour 70 et 80 %, c'est le moniteur qui arrête la charge : s'il est fermé, la batterie reste où elle
+est. Les autres portables n'ont pas ce réglage.
 Étalonnage : prévois quelques heures. Il suffit de suivre la fenêtre ; on peut l'interrompre à tout moment en la
 fermant. À la fin, laisse le portable recharger jusqu'au bout sans débrancher : cette recharge apprend le
 rendement et la durée de charge, d'où l'heure de fin affichée ensuite en charge. Une recharge partie de moins de 10 %

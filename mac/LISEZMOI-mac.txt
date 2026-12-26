@@ -30,9 +30,9 @@ Installer
    Ensuite, il s'ouvre normalement.
 4. Réponds à la question sur l'ouverture à chaque ouverture de session.
 Pas besoin de droits administrateur.
-Mettre à jour : coche Détails > « Chercher les mises à jour chaque jour (GitHub) », puis si tu veux « Les installer
-automatiquement » (les deux sont décochés au départ ; chaque téléchargement est vérifié avec le SHA256SUMS de la
-version). À la main : quitte le moniteur (clic droit sur son icône dans la barre des menus > Quitter), puis remplace
+Mettre à jour : coche Détails > Réglages... > « Chercher les mises à jour chaque jour (GitHub) », puis si tu veux « Les
+installer automatiquement » (les deux sont décochés au départ ; chaque téléchargement est vérifié avec le SHA256SUMS de
+la version). À la main : quitte le moniteur (clic droit sur son icône dans la barre des menus > Quitter), puis remplace
 l'app dans Applications par la nouvelle. Les étalonnages sont gardés.
 
 Utilisation
@@ -46,9 +46,10 @@ restante et l'autonomie, puis l'heure de fin : « Pleine dans 1 h 20, à 15:30 �
 17:05 » sur batterie. La tension est toujours celle de la batterie. Sur secteur, en charge, le courant et la puissance
 sont ceux de la charge ; batterie pleine ou au repos, la fenêtre montre ce que consomme le Mac, et « Détails » ce que
 fournit le chargeur et sa répartition entre le Mac et la batterie (Mac Apple silicon ; les Mac Intel montrent
-« batterie au repos »). « Détails » déplie le reste : étalonnage, alarme, son de fin de charge, ouverture à
-l'ouverture de session, et « Courbes... » (tension et puissance d'une journée ; tensions en décharge et en charge,
-puissance et courant de charge selon l'énergie dans la batterie, avec une courte explication sous chaque graphique).
+« batterie au repos »). « Détails » déplie le reste : étalonnage, « Réglages... » (langue, alarme, son de fin de charge,
+ouverture à l'ouverture de session, mises à jour) et « Courbes... » (tension et puissance d'une journée ; tensions en
+décharge et en charge, puissance et courant de charge selon l'énergie dans la batterie, avec une courte explication sous
+chaque graphique).
 Étalonnage : prévois quelques heures. Il suffit de suivre la fenêtre ; on peut l'interrompre à tout moment en la
 fermant. Pendant l'étalonnage, le moniteur empêche le Mac de se mettre en veille par inactivité ; ne ferme pas le
 capot. À la fin, macOS met le Mac en veille, batterie vide : branche le chargeur et réveille le Mac, le moniteur
@@ -82,6 +83,6 @@ la fenêtre explique ce que ça change).
 
 Désinstaller
 ------------
-Dans Détails, décoche « Ouvrir à l'ouverture de session », quitte le moniteur, puis mets l'app à la corbeille. Les
-étalonnages et les journaux restent dans le dossier Bibliothèque/Application Support/BatteryMonitor de ton compte ;
-efface-le si tu ne réinstalles pas.
+Dans Détails > Réglages..., décoche « Ouvrir à l'ouverture de session », quitte le moniteur, puis mets l'app à la
+corbeille. Les étalonnages et les journaux restent dans le dossier Bibliothèque/Application Support/BatteryMonitor de
+ton compte ; efface-le si tu ne réinstalles pas.

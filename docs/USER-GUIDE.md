@@ -43,10 +43,17 @@ When the time left falls under the alarm margin, a window asks to plug the charg
   - charge efficiency: the energy the battery gives back for the energy put in;
   - fast charge up to: where the charge current starts to fall for good (a battery in good shape holds it to 70-85 %);
   - internal resistance and cycles, followed over time; the trend appears after a month of measurements.
-- **Buttons**: Calibrate... (section 4), Curves... (section 5), and on Windows Power settings... (what a calibration
-  changes for its duration).
-- **Settings**: the alarm and its margin, a sound when the battery is full, opening at logon, the updates (section 6).
-  On Lenovo IdeaPad and Legion laptops, the battery saver: stop charging at 60, 70 or 80 % on mains.
+- **Buttons**: Calibrate... (section 4), Curves... (section 5) and Settings... (below).
+- On Lenovo IdeaPad and Legion laptops with the battery saver on, "Charge to 100 % this time" before going on battery.
+
+**Settings...** opens a small window:
+
+- **Language**: automatic (the system's), English or French. The app starts again in the new language.
+- **The alarm** and its margin, and a sound when the battery is full.
+- **Opening at logon**, in the menu bar (Mac) or the notification area (Windows).
+- On Lenovo IdeaPad and Legion laptops, **the battery saver**: stop charging at 60, 70 or 80 % on mains.
+- On Windows, **Power settings...**: what a calibration changes for its duration.
+- **The updates** (section 6), and the full version number at the bottom.
 
 ## 4. Calibrate
 
@@ -99,7 +106,7 @@ charge power on the right. There is no line while the machine slept or was off: 
 
 ## 6. Updates
 
-At the bottom of the details:
+At the bottom of Settings...:
 
 - **Check for updates every day (GitHub)**: once a day the app asks this project's GitHub page for its newest release,
   and says under the buttons whether a newer version is out.
@@ -122,5 +129,5 @@ Mac the app must sit in a folder you can write to (Applications, on an administr
 - **Where are my data?** Windows: `%LOCALAPPDATA%\BatteryMonitor`. Mac: `~/Library/Application Support/BatteryMonitor`.
   The calibrations, the learning and one log file per day (`logs/battery-yyyyMMdd.csv`) stay there. Updating or
   reinstalling the app never touches them.
-- **Uninstall.** Windows: `uninstall.ps1` in the program folder; it asks before removing the data. Mac: untick "Open at
-  login", quit the monitor, move the app to the Bin; remove the data folder if you will not reinstall.
+- **Uninstall.** Windows: `uninstall.ps1` in the program folder; it asks before removing the data. Mac: in Settings...,
+  untick "Open at login", quit the monitor, move the app to the Bin; remove the data folder if you will not reinstall.

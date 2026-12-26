@@ -26,8 +26,8 @@ Install
 3. Answer the question about starting at logon.
 No administrator rights needed. The program goes to %LOCALAPPDATA%\Programs\BatteryMonitor, with a shortcut in the
 Start menu and on the desktop. Running install.cmd of a newer version updates it and keeps everything learned.
-Or let the monitor do it: Details > "Check for updates every day (GitHub)", then "Install them automatically" if you
-like. Both are off at first; each download is checked against the release's SHA256SUMS.
+Or let the monitor do it: Details > Settings... > "Check for updates every day (GitHub)", then "Install them
+automatically" if you like. Both are off at first; each download is checked against the release's SHA256SUMS.
 
 Use
 ---
@@ -36,14 +36,14 @@ the window or brings it back. The close box quits the monitor. The window shows 
 on mains, voltage, current and power, energy left and time left, then when it ends: "Full in 1 h 20, at 15:30" while
 charging, "Empty in 2 h 10, at 17:05" on battery. On mains Windows gives only the battery's charge, not what the
 laptop draws: with the battery full or held at the chosen level, the window shows its voltage and "battery at rest".
-"Details" unfolds the rest: calibration, settings and "Curves..." (a day's voltage and power; discharge and charge
-voltage, charge power and charge current by the energy in the battery, with a short explanation under each chart).
-Battery saver (Lenovo IdeaPad and Legion laptops): on mains, the monitor can stop charging at 60, 70 or 80 %; the
-laptop runs on mains and the battery wears more slowly (60 % is best, 80 % a good compromise that leaves more time on
-battery). It offers it once the battery has stayed full for 2 hours on mains; the setting is under Details, with
-"Charge to 100 % this time" before going on battery. It uses the same driver as Lenovo Vantage. At 70 and 80 % the
-monitor itself stops the charge: while it is closed, the battery stays where it is. Other laptops do not have this
-setting.
+"Details" unfolds the rest: calibration, "Settings..." (language, alarm, start at logon, updates) and "Curves..." (a
+day's voltage and power; discharge and charge voltage, charge power and charge current by the energy in the battery,
+with a short explanation under each chart).
+Battery saver (Lenovo IdeaPad and Legion laptops): on mains, the monitor can stop charging at 60, 70 or 80 %; the laptop
+runs on mains and the battery wears more slowly (60 % is best, 80 % a good compromise that leaves more time on battery).
+It offers it once the battery has stayed full for 2 hours on mains; the setting is in Settings..., and "Charge to 100 %
+this time" under Details before going on battery. It uses the same driver as Lenovo Vantage. At 70 and 80 % the monitor
+itself stops the charge: while it is closed, the battery stays where it is. Other laptops do not have this setting.
 Calibration: allow a few hours. Just follow its window; it can be stopped at any time by closing it. At the end,
 let the laptop charge to full without unplugging it: that charge learns the charge efficiency and
 the charge duration, hence the time to full shown later while charging. A recharge started under 10 % and run to the

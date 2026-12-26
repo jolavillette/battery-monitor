@@ -6,7 +6,7 @@
 # The voltage read under load is first moved to the calibration's mean power (internal resistance from the record),
 # so the energy left and its percentage of the usable capacity do not jump when the load changes.
 # Minimising the window puts it in the taskbar; the tray icon shows the level, a click on it hides or shows the window.
-# Details > Curves...: one day of the log (voltage, discharge and charge power) and the battery by energy stored (mean
+# Details > Settings...: language, alarm, logon, battery saver, updates. Details > Curves...: one day of the log (voltage, discharge and charge power) and the battery by energy stored (mean
 # discharge and charge voltage, charge power and current), with a few lines under each chart. Developer guide: DEVELOPMENT.md.
 # Lenovo IdeaPad and Legion: battery saver on mains (charging stops at 60, 70 or 80 %), through Lenovo's energy driver.
 # Any laptop: before its first calibration (or after a battery change) the figures come from the Windows gauge.
@@ -130,6 +130,8 @@ function FromJson([string]$s) { return ,([BatteryMonitor.Json]::Parse($s)) }
 function ToJson($v) { [BatteryMonitor.Json]::Write($v) }
 
 # ---------------------------------------------------------------- language
+# The language: -Lang, else the setting chosen under Settings (settings.json "lang"), else the Windows display language.
+if (-not $Lang) { try { $lj = FromJson (ReadText (Join-Path $Dir 'settings.json')); if (@('en', 'fr') -contains [string]$lj.lang) { $Lang = [string]$lj.lang } } catch {} }
 if (-not $Lang) { $Lang = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr') { 'fr' } else { 'en' } }
 $Text = @{
  en = @{
@@ -186,7 +188,7 @@ $Text = @{
   cancelled = 'Calibration cancelled.'
   cons_set = 'Spare the battery on mains, stop charging at'; cons_once = 'Charge to 100 % this time'; cons_once_on = 'Charging to 100 %, until unplugged'
   held = 'Held at {0:N0} % (battery spared)'; held_x = 'Held at about {0} % (battery spared)'; to_level = 'To {2} % in {0}, at {1}'; cons_title = 'Spare the battery'
-  cons_q = "The laptop stays plugged in and its battery has been full for 2 hours. A lithium battery wears more slowly when it does not stay full: 60 % is best, 80 % a good compromise (the level is chosen under Details). The laptop keeps running on mains, the battery just stops charging above that level.`n`nBefore going on battery, 'Charge to 100 % this time' (under Details) fills it.`n`nKeep the battery at about {0} % while the laptop is plugged in?"
+  cons_q = "The laptop stays plugged in and its battery has been full for 2 hours. A lithium battery wears more slowly when it does not stay full: 60 % is best, 80 % a good compromise (the level is chosen in Settings). The laptop keeps running on mains, the battery just stops charging above that level.`n`nBefore going on battery, 'Charge to 100 % this time' (under Details) fills it.`n`nKeep the battery at about {0} % while the laptop is plugged in?"
   cons_yes = 'Yes, keep it at {0} %'; cons_no = 'No, do not ask again'; cons_later = 'Later'
   btn_curves = 'Curves...'; cur_title = 'Battery curves'; cur_day = 'Day {0}: voltage and power'; cur_bat = 'Battery: voltage, power and current by energy stored'
   cur_vdis = 'Discharge voltage (mean)'; cur_vchg = 'Charge voltage (mean)'; cur_wchg = 'Charge power (mean)'; cur_achg = 'Charge current (mean)'; cur_a = 'Current (A)'; cur_v = 'Voltage (V)'; cur_w = 'Power (W)'; cur_pd = 'Discharge (W)'; cur_pc = 'Charge (W)'
@@ -207,6 +209,8 @@ $Text = @{
   alarm_snooze = 'Remind me in 5 min'; alarm_ok = 'Got it'; alarm_shutdown = 'Shut down Windows now'
   alarm_confirm = 'Shut down Windows now? Unsaved work will be lost.'
   set_alarm = 'Alarm'; set_margin = 'min before the estimated cut'; set_full_sound = 'Sound when the battery is full'
+  set_title = 'Settings'; btn_settings = 'Settings...'; set_lang = 'Language'; lang_auto = 'Automatic (Windows language)'
+  set_logon = 'Start at logon (in the notification area)'
   upd_check = 'Check for updates every day (GitHub)'; upd_auto = 'Install them automatically'; upd_now = 'Check now'; upd_install = 'Install v{0}'
   upd_never = 'Updates: not checked yet'; upd_checking = 'Checking for updates...'; upd_latest = 'Up to date: v{0} is the latest (checked {1})'
   upd_avail = 'Version v{0} is available'; upd_cal = 'Version v{0} is available: it installs after the calibration'
@@ -268,7 +272,7 @@ $Text = @{
   cancelled = 'Étalonnage annulé.'
   cons_set = 'Ménager la batterie sur secteur, charge arrêtée à'; cons_once = 'Charger à 100 % cette fois'; cons_once_on = 'Charge à 100 % demandée, jusqu''au débranchement'
   held = 'Maintenue à {0:N0} % (batterie ménagée)'; held_x = 'Maintenue vers {0} % (batterie ménagée)'; to_level = 'Vers {2} % dans {0}, à {1}'; cons_title = 'Ménager la batterie'
-  cons_q = "Le portable reste branché et sa batterie est pleine depuis 2 heures. Une batterie lithium s'use moins vite si elle ne reste pas pleine : 60 % est le mieux, 80 % un bon compromis (le niveau se choisit dans Détails). Le portable continue de marcher sur le secteur, la batterie ne se charge simplement plus au-delà de ce niveau.`n`nAvant de partir sur batterie, « Charger à 100 % cette fois » (dans Détails) la remplit.`n`nGarder la batterie vers {0} % quand le portable est branché ?"
+  cons_q = "Le portable reste branché et sa batterie est pleine depuis 2 heures. Une batterie lithium s'use moins vite si elle ne reste pas pleine : 60 % est le mieux, 80 % un bon compromis (le niveau se choisit dans Réglages). Le portable continue de marcher sur le secteur, la batterie ne se charge simplement plus au-delà de ce niveau.`n`nAvant de partir sur batterie, « Charger à 100 % cette fois » (dans Détails) la remplit.`n`nGarder la batterie vers {0} % quand le portable est branché ?"
   cons_yes = 'Oui, garder vers {0} %'; cons_no = 'Non, ne plus demander'; cons_later = 'Plus tard'
   btn_curves = 'Courbes...'; cur_title = 'Courbes de la batterie'; cur_day = 'Journée du {0} : tension et puissance'; cur_bat = 'Batterie : tension, puissance et courant selon l''énergie stockée'
   cur_vdis = 'Tension en décharge (moyenne)'; cur_vchg = 'Tension en charge (moyenne)'; cur_wchg = 'Puissance de charge (moyenne)'; cur_achg = 'Courant de charge (moyen)'; cur_a = 'Courant (A)'; cur_v = 'Tension (V)'; cur_w = 'Puissance (W)'; cur_pd = 'Décharge (W)'; cur_pc = 'Charge (W)'
@@ -289,6 +293,8 @@ $Text = @{
   alarm_snooze = 'Rappelle-moi dans 5 min'; alarm_ok = 'J''ai compris'; alarm_shutdown = 'Éteindre Windows maintenant'
   alarm_confirm = 'Éteindre Windows maintenant ? Le travail non enregistré sera perdu.'
   set_alarm = 'Alarme'; set_margin = 'min avant la coupure estimée'; set_full_sound = 'Son quand la batterie est pleine'
+  set_title = 'Réglages'; btn_settings = 'Réglages...'; set_lang = 'Langue'; lang_auto = 'Automatique (langue de Windows)'
+  set_logon = 'Lancer à l''ouverture de session (dans la zone de notification)'
   upd_check = 'Chercher les mises à jour chaque jour (GitHub)'; upd_auto = 'Les installer automatiquement'; upd_now = 'Vérifier'; upd_install = 'Installer v{0}'
   upd_never = 'Mises à jour : pas encore vérifié'; upd_checking = 'Recherche de mise à jour...'; upd_latest = 'À jour : v{0} est la dernière (vérifié {1})'
   upd_avail = 'La version v{0} est disponible'; upd_cal = 'La version v{0} est disponible : elle s''installera après l''étalonnage'
@@ -1059,8 +1065,8 @@ function PowerRestore {
 
 # ---------------------------------------------------------------- app settings (alarm)
 $AppFile = Join-Path $Dir 'settings.json'
-$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; topRunScan = $false; updCheck = $false; updInstall = $false; updLast = '' }
-if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan }; if ($null -ne $j.updCheck) { $App.updCheck = [bool]$j.updCheck }; if ($null -ne $j.updInstall) { $App.updInstall = [bool]$j.updInstall }; if ($j.updLast) { $App.updLast = [string]$j.updLast } } catch {} }
+$App = @{ margin = 10; alarm = $true; fullSound = $true; designId = ''; designWh = 0; details = $false; conserve = $false; consAsk = ''; consNext = ''; consRestore = $false; consLevel = 60; chargeScan = $false; curvesAtPower = $false; currentScan = $false; chargeMean = $false; chargeVScan = $false; topRunScan = $false; updCheck = $false; updInstall = $false; updLast = ''; lang = '' }
+if (Test-Path $AppFile) { try { $j = FromJson (ReadText $AppFile); if ($j.margin) { $App.margin = [int]$j.margin }; if ($null -ne $j.alarm) { $App.alarm = [bool]$j.alarm }; if ($null -ne $j.fullSound) { $App.fullSound = [bool]$j.fullSound }; if ($null -ne $j.details) { $App.details = [bool]$j.details }; if ($null -ne $j.conserve) { $App.conserve = [bool]$j.conserve }; if ($j.consAsk) { $App.consAsk = [string]$j.consAsk }; if ($j.consNext) { $App.consNext = [string]$j.consNext }; if ($null -ne $j.consRestore) { $App.consRestore = [bool]$j.consRestore }; if (@(60, 70, 80) -contains [int]$j.consLevel) { $App.consLevel = [int]$j.consLevel }; if ($j.designId) { $App.designId = [string]$j.designId; $App.designWh = [double]$j.designWh }; if ($null -ne $j.chargeScan) { $App.chargeScan = [bool]$j.chargeScan }; if ($null -ne $j.curvesAtPower) { $App.curvesAtPower = [bool]$j.curvesAtPower }; if ($null -ne $j.currentScan) { $App.currentScan = [bool]$j.currentScan }; if ($null -ne $j.chargeMean) { $App.chargeMean = [bool]$j.chargeMean }; if ($null -ne $j.chargeVScan) { $App.chargeVScan = [bool]$j.chargeVScan }; if ($null -ne $j.topRunScan) { $App.topRunScan = [bool]$j.topRunScan }; if ($null -ne $j.updCheck) { $App.updCheck = [bool]$j.updCheck }; if ($null -ne $j.updInstall) { $App.updInstall = [bool]$j.updInstall }; if ($j.updLast) { $App.updLast = [string]$j.updLast }; if (@('en', 'fr') -contains [string]$j.lang) { $App.lang = [string]$j.lang } } catch {} }
 $script:MarginMin = $App.margin
 function SaveApp { (ToJson $App) | Set-Content $AppFile -Encoding UTF8 }
 # Capacity of the battery when new, from the Windows battery report (WMI BatteryStaticData fails on some laptops), read once
@@ -1078,7 +1084,7 @@ function BatteryCycles { try { $n = [int](Get-WmiObject -Namespace root\wmi -Cla
 # ---------------------------------------------------------------- updates
 # New versions come from the releases of github.com/jolavillette/battery-monitor: tag v<commits>, assets
 # BatteryMonitor-win-<version>.zip, the Mac .dmg and SHA256SUMS. Two settings, both off by default: updCheck asks GitHub
-# once a day, updInstall then installs a newer version by itself; Details also has "Check now" and "Install vN". The
+# once a day, updInstall then installs a newer version by itself; Settings also has "Check now" and "Install vN". The
 # network work runs in a child process (-Update check|install), so the window never waits on it: the child writes its
 # result in update\latest.json or update\install.json, the window reads them. A development build (no commit count, or
 # -dirty) is never replaced, and nothing installs during a calibration.
@@ -1229,33 +1235,75 @@ $lV = NewLabel $form 58 4 330 36 18 $true; $lW = NewLabel $form 58 40 330 36 18 
 $lnk = New-Object Windows.Forms.LinkLabel; $lnk.Location = New-Object Drawing.Point(10, 110); $lnk.Size = New-Object Drawing.Size(280, 18); $lnk.Font = New-Object Drawing.Font('Segoe UI', 9)
 $lnk.LinkColor = [Drawing.Color]::Black; $lnk.ActiveLinkColor = [Drawing.Color]::Black; $lnk.VisitedLinkColor = [Drawing.Color]::Black; $lnk.LinkBehavior = 'HoverUnderline'; $form.Controls.Add($lnk)
 # The version: date-<commits>-g<commit> of github.com/jolavillette/battery-monitor (set by make-package.sh), whole
-# at the end of the details; short, v<commits>, at the bottom right of the main window.
+# at the bottom of Settings; short, v<commits>, at the bottom right of the main window.
 function ShortVersion { $p = $AppVersion.Split('-'); if ($p.Count -ge 3) { 'v' + $p[1] + $(if ($AppVersion.EndsWith('-dirty')) { '+' } else { '' }) } else { $AppVersion } }
 $lVer = NewLabel $form 292 112 98 16 8 $false; $lVer.TextAlign = 'MiddleRight'; $lVer.ForeColor = [Drawing.Color]::DimGray; $lVer.Text = ShortVersion
 $pDet = New-Object Windows.Forms.Panel; $pDet.Location = New-Object Drawing.Point(0, 132); $pDet.Size = New-Object Drawing.Size(400, 190); $form.Controls.Add($pDet)
 # The advice ($lT) and the notes ($lN) are set apart but shown as one paragraph in $lInfo, so the line spacing stays the
 # same from the advice to the notes.
 $lT = NewLabel $pDet 10 0 380 16 9 $false; $lT.Visible = $false; $lInfo = NewLabel $pDet 10 0 380 48 9 $false
-$lN = NewLabel $pDet 10 16 380 32 9 $false; $lN.Visible = $false; $bCal = NewButton $pDet 10 72 110 (L 'calibrate'); $bPow = NewButton $pDet 126 72 170 (L 'btn_power'); $bCur = NewButton $pDet 302 72 88 (L 'btn_curves')
+$lN = NewLabel $pDet 10 16 380 32 9 $false; $lN.Visible = $false
+$bCal = NewButton $pDet 10 72 120 (L 'calibrate'); $bCur = NewButton $pDet 136 72 120 (L 'btn_curves'); $bSet = NewButton $pDet 262 72 128 (L 'btn_settings')
+$script:consOk = $false; $script:consOn = $null; $script:fullOnce = $false; $script:levelPct = $null; $script:consFirst = $true   # first decision after a start or a plug-in: the exact level, no 3-point margin   # set by ConsRead once the functions exist
+# Battery saver on: "Charge to 100 % this time" under the buttons (an action; the saver itself is under Settings).
+$lnkOnce = New-Object Windows.Forms.LinkLabel; $lnkOnce.Location = New-Object Drawing.Point(12, 0); $lnkOnce.Size = New-Object Drawing.Size(376, 20); $lnkOnce.Font = New-Object Drawing.Font('Segoe UI', 9); $lnkOnce.Text = L 'cons_once'
+$lnkOnce.LinkColor = [Drawing.Color]::Black; $lnkOnce.ActiveLinkColor = [Drawing.Color]::Black; $lnkOnce.VisitedLinkColor = [Drawing.Color]::Black; $lnkOnce.LinkBehavior = 'HoverUnderline'; $pDet.Controls.Add($lnkOnce)
+
+# ---- settings window: language, alarm, full charge sound, start at logon, battery saver (Lenovo), power settings,
+# updates, version. Each change applies at once; a new language restarts the monitor.
+$sform = New-Object Windows.Forms.Form
+$sform.Text = L 'set_title'; $sform.TopMost = $true; $sform.FormBorderStyle = 'FixedDialog'; $sform.MaximizeBox = $false; $sform.MinimizeBox = $false; $sform.StartPosition = 'CenterScreen'; $sform.ClientSize = New-Object Drawing.Size(420, 400)
+if ($appIcon) { $sform.Icon = $appIcon }
+$sform.Add_FormClosing({ param($s, $ev) if ($ev.CloseReason -eq 'UserClosing') { $ev.Cancel = $true; $sform.Hide() } }); EscHides $sform
+$lLang = New-Object Windows.Forms.Label; $lLang.AutoSize = $true; $lLang.Location = New-Object Drawing.Point(12, 0); $lLang.Text = L 'set_lang'; $sform.Controls.Add($lLang)
+$cmLang = New-Object Windows.Forms.ComboBox; $cmLang.DropDownStyle = 'DropDownList'; $cmLang.Size = New-Object Drawing.Size(220, 24); [void]$cmLang.Items.AddRange(@((L 'lang_auto'), 'English', 'Français'))
+$cmLang.SelectedIndex = [math]::Max(0, [array]::IndexOf(@('', 'en', 'fr'), [string]$App.lang)); $sform.Controls.Add($cmLang)
 # One alarm row: [x] Alarm [10] min before the estimated cut. The box turns the whole alarm (window and sound) on or
 # off; the minutes also set when the advice turns to shutting down now, alarm or not.
-$cbAlarm = New-Object Windows.Forms.CheckBox; $cbAlarm.Location = New-Object Drawing.Point(10, 106); $cbAlarm.AutoSize = $true; $cbAlarm.Text = L 'set_alarm'; $cbAlarm.Checked = $App.alarm; $pDet.Controls.Add($cbAlarm)
-$nMargin = New-Object Windows.Forms.NumericUpDown; $nMargin.Size = New-Object Drawing.Size(46, 24); $nMargin.Minimum = 1; $nMargin.Maximum = 60; $nMargin.Value = $App.margin; $pDet.Controls.Add($nMargin)
-$lMargin = New-Object Windows.Forms.Label; $lMargin.AutoSize = $true; $lMargin.Font = $cbAlarm.Font; $lMargin.Text = L 'set_margin'; $pDet.Controls.Add($lMargin)
-$script:consOk = $false; $script:consOn = $null; $script:fullOnce = $false; $script:levelPct = $null; $script:consFirst = $true   # first decision after a start or a plug-in: the exact level, no 3-point margin   # set by ConsRead once the functions exist
-$lVerFull = NewLabel $pDet 12 0 376 18 8 $false; $lVerFull.ForeColor = [Drawing.Color]::DimGray; $lVerFull.Text = L 'ver_full' $AppVersion
-$cbFull = New-Object Windows.Forms.CheckBox; $cbFull.Location = New-Object Drawing.Point(10, 162); $cbFull.Size = New-Object Drawing.Size(330, 24); $cbFull.Text = L 'set_full_sound'; $cbFull.Checked = $App.fullSound; $pDet.Controls.Add($cbFull)
-$cbCons = New-Object Windows.Forms.CheckBox; $cbCons.Location = New-Object Drawing.Point(10, 188); $cbCons.AutoSize = $true; $cbCons.Text = L 'cons_set'; $cbCons.Checked = $App.conserve; $pDet.Controls.Add($cbCons)
-$cmLevel = New-Object Windows.Forms.ComboBox; $cmLevel.DropDownStyle = 'DropDownList'; $cmLevel.Size = New-Object Drawing.Size(64, 24); [void]$cmLevel.Items.AddRange(@('60 %', '70 %', '80 %')); $cmLevel.SelectedIndex = ($App.consLevel - 60) / 10; $pDet.Controls.Add($cmLevel)
-$cmLevel.Location = New-Object Drawing.Point(($cbCons.Right + 2), 187)
-$lnkOnce = New-Object Windows.Forms.LinkLabel; $lnkOnce.Location = New-Object Drawing.Point(28, 212); $lnkOnce.Size = New-Object Drawing.Size(360, 20); $lnkOnce.Font = New-Object Drawing.Font('Segoe UI', 9); $lnkOnce.Text = L 'cons_once'
-$lnkOnce.LinkColor = [Drawing.Color]::Black; $lnkOnce.ActiveLinkColor = [Drawing.Color]::Black; $lnkOnce.VisitedLinkColor = [Drawing.Color]::Black; $lnkOnce.LinkBehavior = 'HoverUnderline'; $pDet.Controls.Add($lnkOnce)
+$cbAlarm = New-Object Windows.Forms.CheckBox; $cbAlarm.Location = New-Object Drawing.Point(10, 0); $cbAlarm.AutoSize = $true; $cbAlarm.Text = L 'set_alarm'; $cbAlarm.Checked = $App.alarm; $sform.Controls.Add($cbAlarm)
+$nMargin = New-Object Windows.Forms.NumericUpDown; $nMargin.Size = New-Object Drawing.Size(46, 24); $nMargin.Minimum = 1; $nMargin.Maximum = 60; $nMargin.Value = $App.margin; $sform.Controls.Add($nMargin)
+$lMargin = New-Object Windows.Forms.Label; $lMargin.AutoSize = $true; $lMargin.Font = $cbAlarm.Font; $lMargin.Text = L 'set_margin'; $sform.Controls.Add($lMargin)
+$cbFull = New-Object Windows.Forms.CheckBox; $cbFull.Location = New-Object Drawing.Point(10, 0); $cbFull.Size = New-Object Drawing.Size(396, 24); $cbFull.Text = L 'set_full_sound'; $cbFull.Checked = $App.fullSound; $sform.Controls.Add($cbFull)
+$cbLogon = New-Object Windows.Forms.CheckBox; $cbLogon.Location = New-Object Drawing.Point(10, 0); $cbLogon.Size = New-Object Drawing.Size(396, 24); $cbLogon.Text = L 'set_logon'; $sform.Controls.Add($cbLogon)
+$cbCons = New-Object Windows.Forms.CheckBox; $cbCons.Location = New-Object Drawing.Point(10, 0); $cbCons.AutoSize = $true; $cbCons.Text = L 'cons_set'; $cbCons.Checked = $App.conserve; $sform.Controls.Add($cbCons)
+$cmLevel = New-Object Windows.Forms.ComboBox; $cmLevel.DropDownStyle = 'DropDownList'; $cmLevel.Size = New-Object Drawing.Size(64, 24); [void]$cmLevel.Items.AddRange(@('60 %', '70 %', '80 %')); $cmLevel.SelectedIndex = ($App.consLevel - 60) / 10; $sform.Controls.Add($cmLevel)
+$bPow = NewButton $sform 10 0 200 (L 'btn_power')
 # Updates (see "updates"): [x] check every day; [x] install automatically; [Check now] [Install vN] (when a newer
 # version is out); the state.
-$cbUpd = New-Object Windows.Forms.CheckBox; $cbUpd.Location = New-Object Drawing.Point(10, 0); $cbUpd.AutoSize = $true; $cbUpd.Text = L 'upd_check'; $cbUpd.Checked = $App.updCheck; $pDet.Controls.Add($cbUpd)
-$bUpdChk = NewButton $pDet 10 0 110 (L 'upd_now')
-$cbUpdAuto = New-Object Windows.Forms.CheckBox; $cbUpdAuto.Location = New-Object Drawing.Point(28, 0); $cbUpdAuto.AutoSize = $true; $cbUpdAuto.Text = L 'upd_auto'; $cbUpdAuto.Checked = $App.updInstall; $pDet.Controls.Add($cbUpdAuto)
-$lUpd = NewLabel $pDet 12 0 376 18 9 $false; $lUpd.AutoEllipsis = $true; $bUpdInst = NewButton $pDet 126 0 110 ''; $bUpdInst.Visible = $false
+$cbUpd = New-Object Windows.Forms.CheckBox; $cbUpd.Location = New-Object Drawing.Point(10, 0); $cbUpd.AutoSize = $true; $cbUpd.Text = L 'upd_check'; $cbUpd.Checked = $App.updCheck; $sform.Controls.Add($cbUpd)
+$cbUpdAuto = New-Object Windows.Forms.CheckBox; $cbUpdAuto.Location = New-Object Drawing.Point(28, 0); $cbUpdAuto.AutoSize = $true; $cbUpdAuto.Text = L 'upd_auto'; $cbUpdAuto.Checked = $App.updInstall; $sform.Controls.Add($cbUpdAuto)
+$bUpdChk = NewButton $sform 10 0 120 (L 'upd_now'); $bUpdInst = NewButton $sform 136 0 120 ''; $bUpdInst.Visible = $false
+$lUpd = NewLabel $sform 12 0 396 34 9 $false; $lUpd.AutoEllipsis = $true
+$lVerFull = NewLabel $sform 12 0 396 18 8 $false; $lVerFull.ForeColor = [Drawing.Color]::DimGray; $lVerFull.Text = L 'ver_full' $AppVersion
+function SetLayout {
+  $y = 14; $lLang.Top = $y + 4; $cmLang.Left = $lLang.Right + 8; $cmLang.Top = $y; $y += 38
+  $cbAlarm.Top = $y + 2; $nMargin.Left = $cbAlarm.Right; $nMargin.Top = $y; $lMargin.Left = $nMargin.Right + 2; $lMargin.Top = $y + 4; $y += 30
+  $cbFull.Top = $y; $y += 26; $cbLogon.Top = $y; $y += 26
+  $cbCons.Visible = $script:consOk; $cmLevel.Visible = $script:consOk
+  if ($script:consOk) { $cbCons.Top = $y; $cmLevel.Left = $cbCons.Right + 2; $cmLevel.Top = $y - 1; $y += 28 }
+  $bPow.Top = $y + 4; $y += 44
+  $cbUpd.Top = $y; $y += 24; $cbUpdAuto.Top = $y; $y += 26; $bUpdChk.Top = $y; $bUpdInst.Top = $y; $y += 32; $lUpd.Top = $y; $y += 38
+  $lVerFull.Top = $y; $y += 26
+  if ($sform.ClientSize.Height -ne $y) { $sform.ClientSize = New-Object Drawing.Size(420, $y) }
+}
+# Start at logon: the shortcut in the Startup folder, as the installer makes it (window hidden in the notification area).
+function LogonLinks { $b = [Environment]::GetFolderPath('Startup'); return @((Join-Path $b 'Battery monitor.lnk'), (Join-Path $b 'Moniteur de batterie.lnk')) }
+function LogonOn { foreach ($l in LogonLinks) { if (Test-Path $l) { return $true } }; return $false }
+function SetLogon([bool]$on) {
+  foreach ($l in LogonLinks) { if (Test-Path $l) { Remove-Item $l -Force } }
+  if (-not $on) { return }
+  $sh = New-Object -ComObject WScript.Shell; $l = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) ((L 'title') + '.lnk')))
+  $l.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'; $l.Arguments = '"' + (Join-Path $Here 'start.vbs') + '" -Tray'; $l.WorkingDirectory = $Here
+  $l.IconLocation = (Join-Path $Here 'battery.ico') + ',0'; $l.Description = L 'title'; $l.Save()
+}
+$cbLogon.Checked = LogonOn
+# A new language: a hidden PowerShell waits for this monitor to end, then starts it again through start.vbs.
+function RestartMonitor {
+  $w = (Join-Path $env:WINDIR 'System32\wscript.exe').Replace("'", "''"); $v = (Join-Path $Here 'start.vbs').Replace("'", "''")
+  $c = "try { [void][Diagnostics.Process]::GetProcessById($PID).WaitForExit(30000) } catch {}; Start-Process '$w' '`"$v`"'"
+  $psi = New-Object Diagnostics.ProcessStartInfo((Join-Path $PSHOME 'powershell.exe'), ('-NoProfile -WindowStyle Hidden -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($c))))
+  $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; [void][Diagnostics.Process]::Start($psi); $form.Close()
+}
 $script:updChild = $null; $script:updMode = ''; $script:upd = $null; $script:updT = [datetime]::MinValue; $script:updInst = $null; $script:updInstT = [datetime]::MinValue; $script:updTried = ''
 function UpdBusy { return [bool]($script:updChild -and -not $script:updChild.HasExited) }
 function UpdNewer { $n = VersionCount $AppVersion; return [bool]($script:upd -and -not $script:upd.error -and $n -gt 0 -and [int]$script:upd.num -gt $n) }
@@ -1293,16 +1341,12 @@ function UpdTick {
 function DetLayout {
   $w = New-Object Drawing.Size(380, 0)
   $t = @($lT.Text, $lN.Text | Where-Object { $_ }) -join "`n`n"; if ($lInfo.Text -ne $t) { $lInfo.Text = $t }; $lInfo.Height = if ($t) { $lInfo.GetPreferredSize($w).Height } else { 0 }
-  $y = $lInfo.Bottom + 6; foreach ($b in $bCal, $bPow, $bCur) { $b.Top = $y }
-  $y += 34; $cbAlarm.Top = $y + 2; $nMargin.Left = $cbAlarm.Right; $nMargin.Top = $y; $lMargin.Left = $nMargin.Right + 2; $lMargin.Top = $y + 4
-  $y += 28; $cbFull.Top = $y; $y += 26
-  if ($script:consOk) { $cbCons.Top = $y; $cmLevel.Left = $cbCons.Right + 2; $cmLevel.Top = $y - 1; $lnkOnce.Top = $y + 24; $y += 48 }
-  $cbUpd.Top = $y; $y += 24; $cbUpdAuto.Top = $y; $y += 26; $bUpdChk.Top = $y; $bUpdInst.Top = $y; $y += 32; $lUpd.Top = $y; $y += 22
-  $lVerFull.Top = $y; $y += 22
+  $y = $lInfo.Bottom + 6; foreach ($b in $bCal, $bCur, $bSet) { $b.Top = $y }; $y += 34
+  $once = $script:consOk -and $App.conserve; if ($lnkOnce.Visible -ne $once) { $lnkOnce.Visible = $once }; if ($once) { $lnkOnce.Top = $y - 2; $y += 22 }
   if ($pDet.Height -ne $y) { $pDet.Height = $y }
   $h = if ($App.details) { 132 + $y } else { 132 }; if ($form.ClientSize.Height -ne $h) { $form.ClientSize = New-Object Drawing.Size(400, $h) }
 }
-function ShowDetails { $cbCons.Visible = $script:consOk; $cmLevel.Visible = $script:consOk; $lnkOnce.Visible = $script:consOk; $pDet.Visible = $App.details; $lnk.Text = if ($App.details) { L 'details_hide' } else { L 'details_show' }; DetLayout }
+function ShowDetails { $pDet.Visible = $App.details; $lnk.Text = if ($App.details) { L 'details_hide' } else { L 'details_show' }; DetLayout; SetLayout }
 $lnk.Add_LinkClicked({ $App.details = -not $App.details; SaveApp; ShowDetails })
 ShowDetails
 $cbAlarm.Add_CheckedChanged({ $App.alarm = $cbAlarm.Checked; SaveApp; Tick })
@@ -1312,10 +1356,13 @@ $cbCons.Add_CheckedChanged({ $App.conserve = $cbCons.Checked; if (-not $App.cons
 $lnkOnce.Add_LinkClicked({ $script:fullOnce = $true; ApplyCons; Tick })
 $cmLevel.Add_SelectedIndexChanged({ $App.consLevel = 60 + 10 * $cmLevel.SelectedIndex; SaveApp; ApplyCons; Tick })
 $nMargin.Add_ValueChanged({ $App.margin = [int]$nMargin.Value; $script:MarginMin = $App.margin; SaveApp; Tick })
-$cbUpd.Add_CheckedChanged({ $App.updCheck = $cbUpd.Checked; SaveApp; UpdTick; DetLayout })
-$cbUpdAuto.Add_CheckedChanged({ $App.updInstall = $cbUpdAuto.Checked; SaveApp; UpdTick; DetLayout })
-$bUpdChk.Add_Click({ $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; UpdTick; DetLayout })
-$bUpdInst.Add_Click({ if (-not (GetState) -and (UpdNewer)) { UpdStart 'install'; UpdTick; DetLayout } })
+$cbUpd.Add_CheckedChanged({ $App.updCheck = $cbUpd.Checked; SaveApp; UpdTick })
+$cbUpdAuto.Add_CheckedChanged({ $App.updInstall = $cbUpdAuto.Checked; SaveApp; UpdTick })
+$bUpdChk.Add_Click({ $App.updLast = (Get-Date).ToString('o'); SaveApp; UpdStart 'check'; UpdTick })
+$bUpdInst.Add_Click({ if (-not (GetState) -and (UpdNewer)) { UpdStart 'install'; UpdTick } })
+$cbLogon.Add_CheckedChanged({ try { SetLogon $cbLogon.Checked } catch { LogError ('logon shortcut: ' + $_.Exception.Message) }; $cbLogon.Checked = LogonOn })
+$cmLang.Add_SelectedIndexChanged({ $v = @('', 'en', 'fr')[$cmLang.SelectedIndex]; if ($v -ne $App.lang) { $App.lang = $v; SaveApp; RestartMonitor } })
+$bSet.Add_Click({ SetLayout; $cbLogon.Checked = LogonOn; $sform.Show(); $sform.Activate() })
 
 $cform = New-Object Windows.Forms.Form
 $cform.Text = L 'cal_title'; if ($appIcon) { $cform.Icon = $appIcon }; $cform.TopMost = $false; $cform.MaximizeBox = $false; $cform.MinimizeBox = $true; $cform.FormBorderStyle = 'FixedDialog'; $cform.ClientSize = New-Object Drawing.Size(560, 342); $cform.StartPosition = 'CenterScreen'
@@ -1557,7 +1604,7 @@ $atimer.Add_Tick({
 function AlarmShow($e) { $aSmall.Text = L 'alarm_small' $e.Cut.ToString('HH:mm') (Fmt $e.Min); if (-not $aform.Visible) { $aform.Show(); $atimer.Start() }; $aform.Activate() }
 function AlarmHide { $atimer.Stop(); $aform.Hide() }
 # ---- battery saver question: asked once the battery has stayed full on mains for 2 hours (Lenovo conservation mode
-# available, not on yet). Yes: on. No: never asked again (the setting stays under Details). Later or closed: a day later.
+# available, not on yet). Yes: on. No: never asked again (the setting stays in Settings). Later or closed: a day later.
 $qform = New-Object Windows.Forms.Form; $qform.Text = L 'cons_title'; if ($appIcon) { $qform.Icon = $appIcon }; $qform.TopMost = $true; $qform.FormBorderStyle = 'FixedDialog'; $qform.MaximizeBox = $false; $qform.MinimizeBox = $false
 $qform.ClientSize = New-Object Drawing.Size(520, 262); $qform.StartPosition = 'CenterScreen'
 $qT = NewLabel $qform 12 12 496 196 10 $false; $qT.Text = L 'cons_q' $App.consLevel

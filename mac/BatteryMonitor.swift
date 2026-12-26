@@ -72,6 +72,8 @@ func median(_ a: [Double]) -> Double? { if a.isEmpty { return nil }; let s = a.s
 func bootTime() -> Date { var tv = timeval(); var size = MemoryLayout<timeval>.stride; var mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]; sysctl(&mib, 2, &tv, &size, nil, 0); return Date(timeIntervalSince1970: Double(tv.tv_sec)) }
 
 // ---------------------------------------------------------------- language
+// --lang, else the setting chosen under Settings (settings.json "lang"), else the macOS language.
+if lang != "en" && lang != "fr", let s = readJsonDict(AppFile)?["lang"] as? String { lang = s }
 if lang != "en" && lang != "fr" { lang = (Locale.preferredLanguages.first ?? "en").hasPrefix("fr") ? "fr" : "en" }
 let Texts: [String: [String: String]] = [
  "en": [
@@ -125,6 +127,7 @@ let Texts: [String: [String: String]] = [
   "alarm_snooze": "Remind me in 5 min", "alarm_ok": "Got it",
   "set_alarm": "Alarm", "set_margin": "min before the estimated end", "set_full_sound": "Sound when the battery is full",
   "set_login": "Open at login (in the menu bar)", "login_q": "Open the monitor at each login? (it goes to the menu bar, next to the clock)", "yes": "Yes", "no": "No",
+  "set_title": "Settings", "btn_settings": "Settings...", "set_lang": "Language", "lang_auto": "Automatic (macOS language)",
   "upd_check": "Check for updates every day (GitHub)", "upd_auto": "Install them automatically", "upd_now": "Check now", "upd_install": "Install v{0}",
   "upd_download": "Download v{0}", "upd_never": "Updates: not checked yet", "upd_checking": "Checking for updates...",
   "upd_latest": "Up to date: v{0} is the latest (checked {1})", "upd_avail": "Version v{0} is available",
@@ -184,6 +187,7 @@ let Texts: [String: [String: String]] = [
   "alarm_snooze": "Rappelle-moi dans 5 min", "alarm_ok": "J'ai compris",
   "set_alarm": "Alarme", "set_margin": "min avant la fin estimée", "set_full_sound": "Son quand la batterie est pleine",
   "set_login": "Ouvrir à l'ouverture de session (dans la barre des menus)", "login_q": "Ouvrir le moniteur à chaque ouverture de session ? (il se met dans la barre des menus, à côté de l'horloge)", "yes": "Oui", "no": "Non",
+  "set_title": "Réglages", "btn_settings": "Réglages...", "set_lang": "Langue", "lang_auto": "Automatique (langue de macOS)",
   "upd_check": "Chercher les mises à jour chaque jour (GitHub)", "upd_auto": "Les installer automatiquement", "upd_now": "Vérifier", "upd_install": "Installer v{0}",
   "upd_download": "Télécharger v{0}", "upd_never": "Mises à jour : pas encore vérifié", "upd_checking": "Recherche de mise à jour...",
   "upd_latest": "À jour : v{0} est la dernière (vérifié {1})", "upd_avail": "La version v{0} est disponible",
@@ -1138,7 +1142,7 @@ let lV = label(fv, 58, 6, 336, 32, 22, true), lW = label(fv, 58, 42, 336, 32, 22
 let lnk = linkButton(fv) { App["details"] = !appBool("details"); saveApp(); showDetails() }
 lnk.frame = NSRect(x: 8, y: 108, width: 280, height: 20)
 // The version: date-<commits>-g<commit> of github.com/jolavillette/battery-monitor (set by make-app.sh), whole at
-// the end of the details; short, v<commits>, at the bottom right of the main window.
+// the bottom of Settings; short, v<commits>, at the bottom right of the main window.
 func shortVersion() -> String { let p = AppVersion.split(separator: "-"); return p.count >= 3 ? "v" + p[1] + (AppVersion.hasSuffix("-dirty") ? "+" : "") : AppVersion }
 let lVer = label(fv, 292, 111, 100, 16, 11, false); lVer.alignment = .right; lVer.textColor = .darkGray; lVer.stringValue = shortVersion()
 let pDet = Flipped(frame: NSRect(x: 0, y: 132, width: 400, height: 190)); fv.addSubview(pDet)
@@ -1147,21 +1151,38 @@ let lInfo = label(pDet, 10, 0, 380, 48, 12, false)
 var cform: NSWindow! = nil, gform: NSWindow? = nil
 let bCal = button(pDet, 6, 72, 140, L("calibrate")) { openCalibration() }
 let bCur = button(pDet, 150, 72, 120, L("btn_curves")) { curvesOpen() }
+// ---- settings window: language, alarm, full charge sound, open at login, updates, version. Each change applies at
+// once; a new language restarts the monitor.
+let (sform, sv) = makeWindow(L("set_title"), 420, 400, minimizable: false, onClose: { w in w.orderOut(nil); return false })
+sform.level = .floating; sform.center()
+let bSet = button(pDet, 274, 72, 120, L("btn_settings")) { setLayout(); sform.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+let lLang = NSTextField(labelWithString: L("set_lang")); lLang.font = .systemFont(ofSize: 13); lLang.textColor = .black; lLang.sizeToFit(); sv.addSubview(lLang)
+let pLang = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 250, height: 26)); pLang.addItems(withTitles: [L("lang_auto"), "English", "Français"]); sv.addSubview(pLang)
+pLang.selectItem(at: ["", "en", "fr"].firstIndex(of: App["lang"] as? String ?? "") ?? 0)
+on(pLang) { let v = ["", "en", "fr"][pLang.indexOfSelectedItem]; if v != (App["lang"] as? String ?? "") { App["lang"] = v; saveApp(); restartMonitor() } }
+// A new language: a shell waits for this process to end, then opens the app again.
+func restartMonitor() {
+  let b = Bundle.main.bundlePath, app = b.hasSuffix(".app")
+  let sh = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; " + (app ? "/usr/bin/open -a \"$0\"" : "\"$0\" >/dev/null 2>&1 &")
+  let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", sh, app ? b : (Bundle.main.executablePath ?? CommandLine.arguments[0])]
+  do { try p.run() } catch { logError("restart: \(error.localizedDescription)") }
+  NSApp.terminate(nil)
+}
 // One alarm row: [x] Alarm [10] min before the estimated end. The minutes also set when the advice turns to plugging in now.
-let cbAlarm = checkbox(pDet, L("set_alarm"), App["alarm"] as? Bool ?? true) { v in App["alarm"] = v; saveApp(); tick() }
-let nMargin = NSTextField(frame: NSRect(x: 0, y: 0, width: 34, height: 22)); nMargin.alignment = .right; nMargin.font = .systemFont(ofSize: 13); pDet.addSubview(nMargin)
+let cbAlarm = checkbox(sv, L("set_alarm"), App["alarm"] as? Bool ?? true) { v in App["alarm"] = v; saveApp(); tick() }
+let nMargin = NSTextField(frame: NSRect(x: 0, y: 0, width: 34, height: 22)); nMargin.alignment = .right; nMargin.font = .systemFont(ofSize: 13); sv.addSubview(nMargin)
 let nFmt = NumberFormatter(); nFmt.minimum = 1; nFmt.maximum = 60; nFmt.allowsFloats = false; nMargin.formatter = nFmt; nMargin.integerValue = Int(marginMin)
-let sMargin = NSStepper(frame: NSRect(x: 0, y: 0, width: 15, height: 22)); sMargin.minValue = 1; sMargin.maxValue = 60; sMargin.increment = 1; sMargin.integerValue = Int(marginMin); pDet.addSubview(sMargin)
-let lMargin = NSTextField(labelWithString: L("set_margin")); lMargin.font = cbAlarm.font; lMargin.textColor = .black; lMargin.sizeToFit(); pDet.addSubview(lMargin)
+let sMargin = NSStepper(frame: NSRect(x: 0, y: 0, width: 15, height: 22)); sMargin.minValue = 1; sMargin.maxValue = 60; sMargin.increment = 1; sMargin.integerValue = Int(marginMin); sv.addSubview(sMargin)
+let lMargin = NSTextField(labelWithString: L("set_margin")); lMargin.font = cbAlarm.font; lMargin.textColor = .black; lMargin.sizeToFit(); sv.addSubview(lMargin)
 func setMargin(_ m: Int) { let v = max(1, min(60, m)); nMargin.integerValue = v; sMargin.integerValue = v; App["margin"] = v; marginMin = Double(v); saveApp(); tick() }
 on(sMargin) { setMargin(sMargin.integerValue) }; on(nMargin) { setMargin(nMargin.integerValue) }
-let cbFull = checkbox(pDet, L("set_full_sound"), App["fullSound"] as? Bool ?? true) { v in App["fullSound"] = v; saveApp() }
-let cbLogin = checkbox(pDet, L("set_login"), exists(AgentFile)) { v in setLogin(v) }
-let lVerFull = label(pDet, 12, 0, 376, 16, 11, false); lVerFull.textColor = .darkGray; lVerFull.stringValue = L("ver_full", AppVersion)
+let cbFull = checkbox(sv, L("set_full_sound"), App["fullSound"] as? Bool ?? true) { v in App["fullSound"] = v; saveApp() }
+let cbLogin = checkbox(sv, L("set_login"), exists(AgentFile)) { v in setLogin(v) }
+let lVerFull = label(sv, 12, 0, 396, 16, 11, false); lVerFull.textColor = .darkGray; lVerFull.stringValue = L("ver_full", AppVersion)
 // ---- updates
 // New versions come from the releases of github.com/jolavillette/battery-monitor: tag v<commits>, assets
 // BatteryMonitor-mac-<version>.dmg, the Windows zip and SHA256SUMS. Two settings, both off by default: updCheck asks
-// GitHub once a day, updInstall then installs a newer version by itself; Details also has "Check now" and "Install vN".
+// GitHub once a day, updInstall then installs a newer version by itself; Settings also has "Check now" and "Install vN".
 // The last check and the last install are kept in update/latest.json and update/install.json. A development build (no
 // commit count, or -dirty) is never replaced, and nothing installs during a calibration.
 // An install downloads SHA256SUMS and the disk image, checks its SHA-256, copies the app out of it next to the running
@@ -1173,11 +1194,11 @@ let UpdRepo = "jolavillette/battery-monitor"
 let UpdDir = P("update"), UpdFile = P("update/latest.json"), UpdInstFile = P("update/install.json")
 var updInfo = readJsonDict(UpdFile), updInst = readJsonDict(UpdInstFile), updBusy = "", updTried = "", updNew = false
 // [x] check every day; [x] install automatically; [Check now] [Install vN]; the state.
-let cbUpd = checkbox(pDet, L("upd_check"), appBool("updCheck")) { v in App["updCheck"] = v; saveApp(); updTick() }
-let cbUpdAuto = checkbox(pDet, L("upd_auto"), appBool("updInstall")) { v in App["updInstall"] = v; saveApp(); updTick() }
-let bUpdChk = button(pDet, 6, 0, 140, L("upd_now")) { App["updLast"] = iso(Date()); saveApp(); updCheck() }
-let bUpdInst = button(pDet, 150, 0, 140, "") { updInstall() }
-let lUpd = label(pDet, 12, 0, 376, 16, 12, false)
+let cbUpd = checkbox(sv, L("upd_check"), appBool("updCheck")) { v in App["updCheck"] = v; saveApp(); updTick() }
+let cbUpdAuto = checkbox(sv, L("upd_auto"), appBool("updInstall")) { v in App["updInstall"] = v; saveApp(); updTick() }
+let bUpdChk = button(sv, 6, 0, 140, L("upd_now")) { App["updLast"] = iso(Date()); saveApp(); updCheck() }
+let bUpdInst = button(sv, 150, 0, 140, "") { updInstall() }
+let lUpd = label(sv, 12, 0, 396, 16, 12, false)
 func versionCount(_ v: String) -> Int { let p = v.split(separator: "-"); return p.count >= 3 && !v.hasSuffix("-dirty") ? Int(p[1]) ?? 0 : 0 }
 func updNum() -> Int { updInfo?["num"] as? Int ?? 0 }
 func updNewer() -> Bool { let n = versionCount(AppVersion); return updInfo != nil && (updInfo?["error"] as? String ?? "").isEmpty && n > 0 && updNum() > n }
@@ -1300,22 +1321,26 @@ func updShow() {
   else if new && cal { t = L("upd_cal", num) } else if new { t = L("upd_avail", num) } else { t = L("upd_latest", num, stamp(checked ?? Date(), "dd/MM HH:mm")) }
   lUpd.stringValue = t; updNew = new; bUpdInst.isHidden = !new; bUpdInst.isEnabled = updBusy.isEmpty && !cal
   bUpdInst.title = L(updCanInstall() ? "upd_install" : "upd_download", num); bUpdChk.isEnabled = updBusy.isEmpty; cbUpdAuto.isEnabled = appBool("updCheck")
-  if form.isVisible || OptShot != nil { detLayout() }
+  setLayout()
 }
 // The rows under the paragraph follow its height: the window grows or shrinks with them.
 func detLayout() {
   let t = [lT, lN].filter { !$0.isEmpty }.joined(separator: "\n\n"); if lInfo.stringValue != t { lInfo.stringValue = t }
   lInfo.frame.size.height = fitHeight(lInfo)
-  var y = lInfo.frame.maxY + 6; bCal.frame.origin.y = y; bCur.frame.origin.y = y
-  y += 38; cbAlarm.frame.origin = NSPoint(x: 10, y: y + 2); nMargin.frame.origin = NSPoint(x: cbAlarm.frame.maxX + 4, y: y)
-  sMargin.frame.origin = NSPoint(x: nMargin.frame.maxX + 1, y: y); lMargin.frame.origin = NSPoint(x: sMargin.frame.maxX + 4, y: y + 3)
-  y += 28; cbFull.frame.origin = NSPoint(x: 10, y: y); y += 24; cbLogin.frame.origin = NSPoint(x: 10, y: y); y += 24
-  cbUpd.frame.origin = NSPoint(x: 10, y: y); y += 24; cbUpdAuto.frame.origin = NSPoint(x: 28, y: y); y += 26
-  bUpdChk.frame.origin.y = y; bUpdInst.frame.origin.y = y; y += 36
-  lUpd.frame.size.height = fitHeight(lUpd); lUpd.frame.origin = NSPoint(x: 12, y: y); y += lUpd.frame.height + 10
-  lVerFull.frame.origin = NSPoint(x: 12, y: y - 2); y += 20
+  var y = lInfo.frame.maxY + 6; bCal.frame.origin.y = y; bCur.frame.origin.y = y; bSet.frame.origin.y = y; y += 40
   if pDet.frame.height != y { pDet.frame.size.height = y }
   setContentHeight(form, appBool("details") ? 132 + y : 132)
+}
+func setLayout() {
+  var y: CGFloat = 16; lLang.frame.origin = NSPoint(x: 12, y: y + 4); pLang.frame.origin = NSPoint(x: lLang.frame.maxX + 8, y: y); y += 40
+  cbAlarm.frame.origin = NSPoint(x: 10, y: y + 2); nMargin.frame.origin = NSPoint(x: cbAlarm.frame.maxX + 4, y: y)
+  sMargin.frame.origin = NSPoint(x: nMargin.frame.maxX + 1, y: y); lMargin.frame.origin = NSPoint(x: sMargin.frame.maxX + 4, y: y + 3); y += 30
+  cbFull.frame.origin = NSPoint(x: 10, y: y); y += 24; cbLogin.frame.origin = NSPoint(x: 10, y: y); y += 36
+  cbUpd.frame.origin = NSPoint(x: 10, y: y); y += 24; cbUpdAuto.frame.origin = NSPoint(x: 28, y: y); y += 26
+  bUpdChk.frame.origin.y = y; bUpdInst.frame.origin.y = y; y += 36
+  lUpd.frame.size.height = fitHeight(lUpd); lUpd.frame.origin = NSPoint(x: 12, y: y); y += lUpd.frame.height + 12
+  lVerFull.frame.origin = NSPoint(x: 12, y: y); y += 26
+  setContentHeight(sform, y)
 }
 func showDetails() { pDet.isHidden = !appBool("details"); setLink(lnk, L(appBool("details") ? "details_hide" : "details_show")); detLayout() }
 // Login item: a launch agent that opens the app at each login, hidden in the menu bar.
@@ -1884,6 +1909,7 @@ if let dir = OptShot {
   let tag = "\(lang)"
   App["details"] = false; showDetails(); writePng(fv, "\(dir)/main-\(tag)-collapsed.png", bg: form.backgroundColor)
   App["details"] = true; showDetails(); writePng(fv, "\(dir)/main-\(tag)-details.png", bg: form.backgroundColor)
+  setLayout(); writePng(sv, "\(dir)/settings-\(tag).png", bg: sform.backgroundColor)
   if getState() != nil || resultText != nil { calStep(readBattery()) } else { calIntro() }; writePng(cformView, "\(dir)/cal-\(tag).png", bg: cform.backgroundColor)
   curvesOpen(); for (i, it) in curItems.enumerated() where it.0 != "day" || curItems.firstIndex(where: { $0.0 == "day" }) == i { gSel.selectItem(at: i); showCurves(); writePng(gView, "\(dir)/curves-\(tag)-\(it.0).png", bg: gform!.backgroundColor) }
   let e = estimate(cal); if !e.Ac { aSmall.stringValue = L("alarm_small", hhmm(e.Cut), Fmt(e.Min)) } else { aSmall.stringValue = L("alarm_small", "17:05", Fmt(12)) }

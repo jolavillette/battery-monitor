@@ -27,9 +27,10 @@ Install
    After that it opens normally.
 4. Answer the question about opening it at each login.
 No administrator rights needed.
-Update: tick Details > "Check for updates every day (GitHub)", then "Install them automatically" if you like (both are
-off at first; each download is checked against the release's SHA256SUMS). By hand: quit the monitor (right click its
-icon in the menu bar > Quit), then replace the app in Applications with the new one. The calibrations are kept.
+Update: tick Details > Settings... > "Check for updates every day (GitHub)", then "Install them automatically" if you
+like (both are off at first; each download is checked against the release's SHA256SUMS). By hand: quit the monitor
+(right click its icon in the menu bar > Quit), then replace the app in Applications with the new one. The calibrations
+are kept.
 
 Use
 ---
@@ -41,9 +42,9 @@ lightning bolt while on mains, voltage, current and power, energy left and time 
 1 h 20, at 15:30" while charging, "Empty in 2 h 10, at 17:05" on battery. The voltage is always the battery's. On
 mains, while charging, the current and power are the charge's; with the battery full or at rest the window shows what
 the Mac draws, and "Details" what the charger gives and how it splits between the Mac and the battery (Apple silicon
-Macs; Intel Macs show "battery at rest"). "Details" unfolds the rest: calibration, alarm, full charge sound, opening
-at login, and "Curves..." (a day's voltage and power; discharge and charge voltage, charge power and charge current by
-the energy in the battery, with a short explanation under each chart).
+Macs; Intel Macs show "battery at rest"). "Details" unfolds the rest: calibration, "Settings..." (language, alarm, full
+charge sound, opening at login, updates) and "Curves..." (a day's voltage and power; discharge and charge voltage,
+charge power and charge current by the energy in the battery, with a short explanation under each chart).
 Calibration: allow a few hours. Just follow its window; it can be stopped at any time by closing it. While it runs the
 monitor keeps the Mac from going to sleep when idle; do not close the lid. At the end macOS puts the Mac to sleep,
 battery empty: plug the charger in and wake the Mac, the monitor finishes the calibration by itself. A discharge
@@ -75,5 +76,5 @@ full charge option of the macOS battery menu, or "Start now" (a partial calibrat
 
 Uninstall
 ---------
-Under Details, untick "Open at login", quit the monitor, then move the app to the Trash. The calibrations and logs
-stay in the Library/Application Support/BatteryMonitor folder of your account; delete it if you do not reinstall.
+In Details > Settings..., untick "Open at login", quit the monitor, then move the app to the Trash. The calibrations and
+logs stay in the Library/Application Support/BatteryMonitor folder of your account; delete it if you do not reinstall.
