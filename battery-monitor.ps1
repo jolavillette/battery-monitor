@@ -194,7 +194,8 @@ $Text = @{
   cur_vdis = 'Discharge voltage (mean)'; cur_vchg = 'Charge voltage (mean)'; cur_wchg = 'Charge power (mean)'; cur_achg = 'Charge current (mean)'; cur_a = 'Current (A)'; cur_v = 'Voltage (V)'; cur_w = 'Power (W)'; cur_pd = 'Discharge (W)'; cur_pc = 'Charge (W)'
   cur_time = 'Time'; cur_ewh = 'Energy in the battery (Wh)'; cur_none = 'No data'
   cur_x_day = 'The day as the app measured it: horizontally the time; vertically on the left the voltage; vertically on the right the power drawn from the battery and the charge power. No line while the machine slept or was off: nothing is known meanwhile.'
-  cur_x_bat = 'Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge the voltage is held at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.'
+  cur_x_bat = 'Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge the voltage is held at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured. The vertical line and its dots: the battery now.'
+  cur_now = 'now: {0:N1} Wh, {1:N2} V'; cur_now_ch = 'now: {0:N1} Wh, {1:N2} V, {2:N1} W, {3:N2} A'
   btn_power = 'Power settings...'; pw_title = 'Windows power settings (this power plan)'
   pw_col_set = 'Setting'; pw_col_ac = 'On mains'; pw_col_dc = 'On battery'
   pw_sleep = 'Sleep after (minutes, 0 = never)'; pw_hib = 'Hibernate after (minutes, 0 = never)'; pw_disp = 'Turn off the screen after (minutes, 0 = never)'
@@ -278,7 +279,8 @@ $Text = @{
   cur_vdis = 'Tension en décharge (moyenne)'; cur_vchg = 'Tension en charge (moyenne)'; cur_wchg = 'Puissance de charge (moyenne)'; cur_achg = 'Courant de charge (moyen)'; cur_a = 'Courant (A)'; cur_v = 'Tension (V)'; cur_w = 'Puissance (W)'; cur_pd = 'Décharge (W)'; cur_pc = 'Charge (W)'
   cur_time = 'Heure'; cur_ewh = 'Énergie dans la batterie (Wh)'; cur_none = 'Pas de données'
   cur_x_day = 'La journée telle que l''app l''a mesurée : horizontalement l''heure ; verticalement à gauche la tension ; verticalement à droite la puissance prise sur la batterie et la puissance de charge. Pas de trait quand la machine dormait ou était éteinte : on ne sait rien pendant ce temps.'
-  cur_x_bat = 'Horizontalement : l''énergie dans la batterie, de 0 à la coupure jusqu''à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l''app lit la tension et en déduit l''énergie qui reste. L''écart entre les deux vient de la résistance interne : c''est de l''énergie perdue en chaleur. En fin de charge, la tension est tenue à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu''il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l''app a mesuré.'
+  cur_x_bat = 'Horizontalement : l''énergie dans la batterie, de 0 à la coupure jusqu''à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l''app lit la tension et en déduit l''énergie qui reste. L''écart entre les deux vient de la résistance interne : c''est de l''énergie perdue en chaleur. En fin de charge, la tension est tenue à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu''il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l''app a mesuré. Le trait vertical et ses points : la batterie en ce moment.'
+  cur_now = 'maintenant : {0:N1} Wh, {1:N2} V'; cur_now_ch = 'maintenant : {0:N1} Wh, {1:N2} V, {2:N1} W, {3:N2} A'
   btn_power = 'Réglages d''alimentation...'; pw_title = 'Réglages d''alimentation de Windows (ce mode d''alimentation)'
   pw_col_set = 'Réglage'; pw_col_ac = 'Sur secteur'; pw_col_dc = 'Sur batterie'
   pw_sleep = 'Mise en veille après (minutes, 0 = jamais)'; pw_hib = 'Veille prolongée après (minutes, 0 = jamais)'; pw_disp = 'Éteindre l''écran après (minutes, 0 = jamais)'
@@ -1457,8 +1459,12 @@ namespace BatteryMonitor {
     public List<MiniSeries> Series = new List<MiniSeries>();
     public bool XIsTime, YFromZero, Y2FromZero, Y3FromZero; public double XMin = double.NaN, XMax = double.NaN, YMinSpan;   // YMinSpan: least span of the left axis
     public string XTitle = "", YTitle = "", Y2Title = "", Y3Title = "", Message = "";
+    // The present state: a vertical line at NowX with its label, and a dot per value (axis 0 left, 1 right, 2 third).
+    public double NowX = double.NaN; public string NowText = ""; List<double> dotY = new List<double>(); List<int> dotAxis = new List<int>(); List<Color> dotColor = new List<Color>();
+    public void SetNow(double x, string text) { NowX = x; NowText = text; dotY.Clear(); dotAxis.Clear(); dotColor.Clear(); Invalidate(); }
+    public void AddDot(int axis, double y, Color c) { dotAxis.Add(axis); dotY.Add(y); dotColor.Add(c); Invalidate(); }
     public MiniChart() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true); BackColor = Color.White; }
-    public void Clear() { Series.Clear(); XIsTime = false; YFromZero = false; Y2FromZero = false; Y3FromZero = false; XMin = double.NaN; XMax = double.NaN; YMinSpan = 0; XTitle = ""; YTitle = ""; Y2Title = ""; Y3Title = ""; Message = ""; Invalidate(); }
+    public void Clear() { Series.Clear(); SetNow(double.NaN, ""); XIsTime = false; YFromZero = false; Y2FromZero = false; Y3FromZero = false; XMin = double.NaN; XMax = double.NaN; YMinSpan = 0; XTitle = ""; YTitle = ""; Y2Title = ""; Y3Title = ""; Message = ""; Invalidate(); }
     public void Add(string name, double[] x, double[] y, Color c, int w, bool right, float[] dash, bool third) { MiniSeries s = new MiniSeries(); s.Name = name; s.X = x; s.Y = y; s.Color = c; s.Width = w; s.Right = right && !third; s.Third = third; s.Dash = dash; Series.Add(s); Invalidate(); }
     static double Step(double span, int n) { if (span <= 0) return 1; double raw = span / n, mag = Math.Pow(10, Math.Floor(Math.Log10(raw))), f = raw / mag; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag; }
     static double TimeStep(double days, int n) { double[] m = { 5, 10, 15, 30, 60, 120, 180, 360, 720 }; double raw = days * 1440 / n; foreach (double x in m) if (x >= raw) return x / 1440; return 1; }
@@ -1467,6 +1473,7 @@ namespace BatteryMonitor {
     void Range(int axis, out double lo, out double hi) {
       lo = double.MaxValue; hi = double.MinValue;
       foreach (MiniSeries s in Series) if ((s.Third ? 2 : s.Right ? 1 : 0) == axis) foreach (double v in s.Y) if (!double.IsNaN(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (lo <= hi) for (int i = 0; i < dotY.Count; i++) if (dotAxis[i] == axis) { if (dotY[i] < lo) lo = dotY[i]; if (dotY[i] > hi) hi = dotY[i]; }
       bool z = axis == 0 ? YFromZero : axis == 1 ? Y2FromZero : Y3FromZero;
       if (lo > hi) { lo = 0; hi = 1; } if (z && lo > 0) lo = 0;
       if (axis == 0 && hi - lo < YMinSpan) { double m = (lo + hi) / 2; lo = m - YMinSpan / 2; hi = m + YMinSpan / 2; }
@@ -1526,6 +1533,16 @@ namespace BatteryMonitor {
         }
       }
       g.ResetClip();
+      if (!double.IsNaN(NowX) && NowX >= x0 && NowX <= x1) {
+        float nx = left + (float)((NowX - x0) / (x1 - x0) * W); using (Pen p = new Pen(Color.FromArgb(110, 110, 110), 1)) g.DrawLine(p, nx, top, nx, bottom);
+        SizeF m = g.MeasureString(NowText, f); float tx = nx + 6 + m.Width > right ? nx - 6 - m.Width : nx + 6, ty = bottom - m.Height - 6;
+        using (Brush b = new SolidBrush(Color.FromArgb(225, 255, 255, 255))) g.FillRectangle(b, tx, ty, m.Width, m.Height); g.DrawString(NowText, f, ink, tx, ty);
+        for (int i = 0; i < dotY.Count; i++) {
+          if (dotAxis[i] == 1 && !hasRight || dotAxis[i] == 2 && !hasThird) continue;
+          double lo = dotAxis[i] == 2 ? t0 : dotAxis[i] == 1 ? r0 : y0, hi = dotAxis[i] == 2 ? t1 : dotAxis[i] == 1 ? r1 : y1; float dy = bottom - (float)((dotY[i] - lo) / (hi - lo) * H);
+          g.FillEllipse(Brushes.White, nx - 7, dy - 7, 14, 14); using (Brush b = new SolidBrush(dotColor[i])) g.FillEllipse(b, nx - 5, dy - 5, 10, 10);
+        }
+      }
     }
   }
 }
@@ -1557,6 +1574,17 @@ function AddProfile([string]$name, $p, [Drawing.Color]$color, [int]$width, [doub
   $n = @($p).Count; $ks = @(for ($k = 0; $k -lt $n; $k++) { if ([double]$p[$k] -ge 0) { $k } }); if (-not $ks.Count -or $cap -le 0) { return }
   $dash = if ($amps) { [float[]]@((2.0 / $width), (3.0 / $width)) } else { [float[]]@((6.0 / $width), (4.0 / $width)) }
   AddCurve $name @($ks | ForEach-Object { ($_ + 0.5) / $n * $cap }) @($ks | ForEach-Object { [double]$p[$_] }) $color $width $true $dash $amps
+}
+# The battery now on the battery chart: a line at the energy left and a dot at each value measured (the voltage; in charge
+# the power and the current too), beside the means and not placed on them. $script:nowV, nowPc: set by Tick at each sample.
+function ShowNow {
+  if (-not $script:gform -or $gSel.SelectedIndex -lt 0 -or $script:curItems[$gSel.SelectedIndex][0] -ne 'bat') { return }
+  if (-not $script:cal -or $null -eq $script:acWh -or -not $script:nowV) { $chart.SetNow([double]::NaN, ''); return }
+  $v = [double]$script:nowV; $w = [double]$script:nowPc
+  if ($w -ge 0.3) {
+    $chart.SetNow([double]$script:acWh, (L 'cur_now_ch' $script:acWh $v $w ($w / $v)))
+    $chart.AddDot(1, $w, [Drawing.Color]::FromArgb(60, 140, 235)); $chart.AddDot(2, $w / $v, [Drawing.Color]::FromArgb(0, 150, 136)); $chart.AddDot(0, $v, [Drawing.Color]::FromArgb(200, 60, 60))
+  } else { $chart.SetNow([double]$script:acWh, (L 'cur_now' $script:acWh $v)); $chart.AddDot(0, $v, [Drawing.Color]::FromArgb(45, 45, 45)) }
 }
 function ShowCurves {
   $chart.Clear()
@@ -1590,6 +1618,7 @@ function ShowCurves {
       AddProfile (L 'cur_wchg') $cwp ([Drawing.Color]::FromArgb(60, 140, 235)) 3 $cap }
     if ($script:cal -and $script:cal.charge_A) { AddProfile (L 'cur_achg') @($script:cal.charge_A) ([Drawing.Color]::FromArgb(0, 150, 136)) 3 $cap $true }
     $chart.XMin = 0; $chart.Y2FromZero = $true; $chart.Y3FromZero = $true; $chart.XTitle = L 'cur_ewh'; $chart.YTitle = L 'cur_v'; $chart.Y2Title = L 'cur_w'; $chart.Y3Title = L 'cur_a'
+    if ($chart.Series.Count) { ShowNow }
   }
   $gExpl.Text = if ($chart.Series.Count) { L $(if ($it[0] -eq 'day') { 'cur_x_day' } else { 'cur_x_bat' }) } else { '' }
   if (-not $chart.Series.Count) { $chart.Message = L 'cur_none' }; $chart.Invalidate()
@@ -1934,6 +1963,7 @@ function Tick {
       TrayShow ($lV.Text + "`n" + $lW.Text) $e.Pct $e.Level; BigIcon $e.Pct $e.Level $false
       $cs = GetState; if ($e.Level -eq 'red' -and $App.alarm -and -not ($cs -and $cs.step -eq 'recording')) { if (-not $script:alarmAck -and (Get-Date) -ge $script:snoozeUntil) { AlarmShow $e } elseif ($aform.Visible) { $aSmall.Text = L 'alarm_small' $e.Cut.ToString('HH:mm') (Fmt $e.Min) } } else { $script:alarmAck = $false; if ($aform.Visible) { AlarmHide } }
     }
+    $script:nowV = if ($e.Ac) { $e.V } else { $e.Vs }; $script:nowPc = $s.Pc; if ($script:gform -and $gform.Visible) { ShowNow }
     $lnkOnce.Enabled = $App.conserve -and -not $script:fullOnce; $lnkOnce.Text = if ($script:fullOnce) { L 'cons_once_on' } else { L 'cons_once' }
     if ((GetState) -or $script:resultText) { CalStep $s }
   } catch { $form.BackColor = $colors.grey; $lV.Text = L 'read_error'; $lW.Text = ''; $err = '{0} [L{1}]' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber; $lT.Text = $err

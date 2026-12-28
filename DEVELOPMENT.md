@@ -189,6 +189,9 @@ Step by step, with the prerequisites and the checks: [BUILD.md](BUILD.md). In sh
     curves come from the same charges (`charge_W`, the time to full's profile, keeps only the steps the battery sets,
     made non-increasing, over other charges: it is not drawn);
   - on a third scale, the charge current in dots.
+- **The battery now** (`ShowNow` / `showNow`, on the battery chart, at each sample): a vertical line at the energy left
+  (`acWh`) and a dot at each value measured: the voltage, and in charge the power and the current. The dots are the
+  measurements, not points of the curves; the scales stretch to hold them.
 - **Explanation.** A few lines under each chart (texts `cur_x_day`, `cur_x_bat`) say how to read it.
 - **The chart classes.** `ChartView` (Swift) and `MiniChart` (C#) support three value axes, dash patterns, NaN breaks
   and series without a legend entry.

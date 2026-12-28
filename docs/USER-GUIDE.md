@@ -99,6 +99,10 @@ Horizontally, the energy in the battery, from 0 at the cut-off to full.
 
 Each curve is the mean of what the app measured on your battery.
 
+The **vertical line** marks the battery now, with its energy and voltage. The dots on it are the values measured at this
+moment: the voltage, and during a charge the power and the current too. They need not fall on the curves: a dot above or
+below shows how far this moment is from the mean.
+
 ### A day
 
 ![Day chart](images/windows-day-chart.png)

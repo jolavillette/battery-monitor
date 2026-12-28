@@ -122,7 +122,8 @@ let Texts: [String: [String: String]] = [
   "cur_vdis": "Discharge voltage (mean)", "cur_vchg": "Charge voltage (mean)", "cur_wchg": "Charge power (mean)", "cur_achg": "Charge current (mean)", "cur_a": "Current (A)", "cur_v": "Voltage (V)", "cur_w": "Power (W)", "cur_pd": "Discharge (W)", "cur_pc": "Charge (W)",
   "cur_time": "Time", "cur_ewh": "Energy in the battery (Wh)", "cur_none": "No data",
   "cur_x_day": "The day as the app measured it: horizontally the time; vertically on the left the voltage; vertically on the right the power drawn from the battery and the charge power. No line while the machine slept or was off: nothing is known meanwhile.",
-  "cur_x_bat": "Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge macOS holds the voltage at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured.",
+  "cur_x_bat": "Horizontally: the energy in the battery, from 0 at the cut-off to full. Vertically on the left, solid: the voltage during a discharge (black), at the mean power, and during a charge (red), at the mean current; the app reads the voltage and deduces the energy left. The gap between the two comes from the internal resistance: energy lost as heat. At the end of a charge macOS holds the voltage at its maximum and the current falls. Vertically on the right, dashed: the charge power, current times voltage. Vertically on the far right, dotted: the charge current; flat while the charger gives all it can (fast charge), it falls as the battery fills. Each curve is the mean of what the app measured. The vertical line and its dots: the battery now.",
+  "cur_now": "now: {0:N1} Wh, {1:N2} V", "cur_now_ch": "now: {0:N1} Wh, {1:N2} V, {2:N1} W, {3:N2} A",
   "alarm_title": "Battery alarm", "alarm_big": "Plug the charger in", "alarm_small": "Battery empty around {0} ({1} left): the Mac will then go to sleep. Save your work.",
   "alarm_snooze": "Remind me in 5 min", "alarm_ok": "Got it",
   "set_alarm": "Alarm", "set_margin": "min before the estimated end", "set_full_sound": "Sound when the battery is full",
@@ -182,7 +183,8 @@ let Texts: [String: [String: String]] = [
   "cur_vdis": "Tension en décharge (moyenne)", "cur_vchg": "Tension en charge (moyenne)", "cur_wchg": "Puissance de charge (moyenne)", "cur_achg": "Courant de charge (moyen)", "cur_a": "Courant (A)", "cur_v": "Tension (V)", "cur_w": "Puissance (W)", "cur_pd": "Décharge (W)", "cur_pc": "Charge (W)",
   "cur_time": "Heure", "cur_ewh": "Énergie dans la batterie (Wh)", "cur_none": "Pas de données",
   "cur_x_day": "La journée telle que l'app l'a mesurée : horizontalement l'heure ; verticalement à gauche la tension ; verticalement à droite la puissance prise sur la batterie et la puissance de charge. Pas de trait quand la machine dormait ou était éteinte : on ne sait rien pendant ce temps.",
-  "cur_x_bat": "Horizontalement : l'énergie dans la batterie, de 0 à la coupure jusqu'à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l'app lit la tension et en déduit l'énergie qui reste. L'écart entre les deux vient de la résistance interne : c'est de l'énergie perdue en chaleur. En fin de charge, macOS tient la tension à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu'il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l'app a mesuré.",
+  "cur_x_bat": "Horizontalement : l'énergie dans la batterie, de 0 à la coupure jusqu'à pleine. Verticalement à gauche, en trait plein : la tension pendant une décharge (noir), à la puissance moyenne, et pendant une charge (rouge), au courant moyen ; l'app lit la tension et en déduit l'énergie qui reste. L'écart entre les deux vient de la résistance interne : c'est de l'énergie perdue en chaleur. En fin de charge, macOS tient la tension à son maximum et le courant baisse. Verticalement à droite, en tirets : la puissance de charge, courant fois tension. Verticalement tout à droite, en points : le courant de charge ; constant tant que le chargeur donne tout ce qu'il peut (charge rapide), il baisse quand la batterie se remplit. Chaque courbe est la moyenne de ce que l'app a mesuré. Le trait vertical et ses points : la batterie en ce moment.",
+  "cur_now": "maintenant : {0:N1} Wh, {1:N2} V", "cur_now_ch": "maintenant : {0:N1} Wh, {1:N2} V, {2:N1} W, {3:N2} A",
   "alarm_title": "Alarme batterie", "alarm_big": "Branche le chargeur", "alarm_small": "Batterie vide vers {0} (reste {1}) : le Mac se mettra alors en veille. Enregistre ton travail.",
   "alarm_snooze": "Rappelle-moi dans 5 min", "alarm_ok": "J'ai compris",
   "set_alarm": "Alarme", "set_margin": "min avant la fin estimée", "set_full_sound": "Son quand la batterie est pleine",
@@ -1438,9 +1440,11 @@ final class ChartView: NSView {
   override var isFlipped: Bool { true }
   var series: [Series] = []; var xIsTime = false, yFromZero = false, y2FromZero = false, y3FromZero = false; var xMin = Double.nan, xMax = Double.nan
   var yMinSpan = 0.0   // least span of the left axis
+  // The present state: a vertical line at nowX with its label, and a dot per value (axis 0 left, 1 right, 2 third).
+  var nowX = Double.nan, nowText = "", dots: [(axis: Int, y: Double, color: NSColor)] = []
   var xTitle = "", yTitle = "", y2Title = "", y3Title = "", message = ""
   let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.black]
-  func clear() { series = []; xIsTime = false; yFromZero = false; y2FromZero = false; y3FromZero = false; xMin = .nan; xMax = .nan; yMinSpan = 0; xTitle = ""; yTitle = ""; y2Title = ""; y3Title = ""; message = ""; needsDisplay = true }
+  func clear() { series = []; nowX = .nan; nowText = ""; dots = []; xIsTime = false; yFromZero = false; y2FromZero = false; y3FromZero = false; xMin = .nan; xMax = .nan; yMinSpan = 0; xTitle = ""; yTitle = ""; y2Title = ""; y3Title = ""; message = ""; needsDisplay = true }
   static func step(_ span: Double, _ n: Double) -> Double { if span <= 0 { return 1 }; let raw = span / n, mag = pow(10, floor(log10(raw))), f = raw / mag; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag }
   static func timeStep(_ days: Double, _ n: Double) -> Double { let raw = days * 1440 / n; for x in [5.0, 10, 15, 30, 60, 120, 180, 360, 720] where x >= raw { return x / 1440 }; return 1 }
   static func decimals(_ step: Double) -> Int { step >= 1 ? 0 : min(6, max(1, Int(ceil(-log10(step) - 1e-9)))) }
@@ -1450,6 +1454,7 @@ final class ChartView: NSView {
   func range(_ axis: Int) -> (Double, Double) {
     var lo = Double.greatestFiniteMagnitude, hi = -Double.greatestFiniteMagnitude
     for s in series where (s.third ? 2 : s.right ? 1 : 0) == axis { for v in s.y where !v.isNaN { lo = min(lo, v); hi = max(hi, v) } }
+    if lo <= hi { for d in dots where d.axis == axis { lo = min(lo, d.y); hi = max(hi, d.y) } }
     if lo > hi { lo = 0; hi = 1 }; if [yFromZero, y2FromZero, y3FromZero][axis] && lo > 0 { lo = 0 }
     if axis == 0 && hi - lo < yMinSpan { let m = (lo + hi) / 2; lo = m - yMinSpan / 2; hi = m + yMinSpan / 2 }
     if hi - lo < 1e-9 { hi = lo + 1 }; return (lo, hi)
@@ -1512,6 +1517,16 @@ final class ChartView: NSView {
       s.color.setStroke(); p.stroke()
     }
     NSGraphicsContext.restoreGraphicsState()
+    if !nowX.isNaN && nowX >= x0 && nowX <= x1 {
+      let nx = left + CGFloat((nowX - x0) / (x1 - x0)) * W, l = NSBezierPath(); l.move(to: NSPoint(x: nx, y: top)); l.line(to: NSPoint(x: nx, y: bottom)); l.lineWidth = 1
+      NSColor(white: 0.43, alpha: 1).setStroke(); l.stroke()
+      let m = size(nowText), tx = nx + 8 + m.width > right ? nx - 8 - m.width : nx + 8, ty = bottom - m.height - 6
+      NSColor(white: 1, alpha: 0.88).setFill(); NSBezierPath(rect: NSRect(x: tx - 2, y: ty, width: m.width + 4, height: m.height)).fill(); text(nowText, tx, ty)
+      for d in dots { if d.axis == 1 && !hasRight || d.axis == 2 && !hasThird { continue }
+        let (lo, hi) = d.axis == 2 ? (t0, t1) : d.axis == 1 ? (r0, r1) : (y0, y1), dy = bottom - CGFloat((d.y - lo) / (hi - lo)) * H
+        NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: nx - 7, y: dy - 7, width: 14, height: 14)).fill()
+        d.color.setFill(); NSBezierPath(ovalIn: NSRect(x: nx - 5, y: dy - 5, width: 10, height: 10)).fill() }
+    }
   }
 }
 var gSel: NSPopUpButton! = nil, chart: ChartView! = nil, gExpl: NSTextField! = nil, gView: NSView! = nil
@@ -1533,6 +1548,19 @@ func dayPoints(_ file: String, _ day: Date) -> [(T: Date, V: Double, Pd: Double,
     guard let t = dfmt("yyyy-MM-dd HH:mm:ss").date(from: dayStr(day) + " " + a[0]), let v = Double(a[1]), let pd = Double(a[2]), let pc = Double(a[3]), pd <= 150, pc <= 150 else { return nil }
     return (t, v, pd, pc)
   }
+}
+// The battery now on the battery chart: a line at the energy left and a dot at each value measured (the voltage; in
+// charge the power and the current too), beside the means and not placed on them. nowV, nowPc: set by tick.
+var nowV = 0.0, nowPc = 0.0
+func showNow() {
+  guard gform != nil, curItems.indices.contains(gSel.indexOfSelectedItem), curItems[gSel.indexOfSelectedItem].0 == "bat" else { return }
+  chart.nowX = .nan; chart.nowText = ""; chart.dots = []; chart.needsDisplay = true
+  guard cal != nil, let wh = acWh, nowV > 0 else { return }
+  chart.nowX = wh
+  if nowPc >= 0.3 {
+    chart.nowText = L("cur_now_ch", wh, nowV, nowPc, nowPc / nowV)
+    chart.dots = [(1, nowPc, rgb(60, 140, 235)), (2, nowPc / nowV, rgb(0, 150, 136)), (0, nowV, rgb(200, 60, 60))]
+  } else { chart.nowText = L("cur_now", wh, nowV); chart.dots = [(0, nowV, rgb(45, 45, 45))] }
 }
 func showCurves() {
   chart.clear()
@@ -1570,6 +1598,7 @@ func showCurves() {
       prof(L("cur_wchg"), ca.indices.map { ca[$0] >= 0 && cv[$0] >= 0 ? r2(ca[$0] * cv[$0]) : -2 }, rgb(60, 140, 235), amps: false) }
     if let ca = cal?.charge_A { prof(L("cur_achg"), ca, rgb(0, 150, 136), amps: true) }
     chart.xMin = 0; chart.y2FromZero = true; chart.y3FromZero = true; chart.xTitle = L("cur_ewh"); chart.yTitle = L("cur_v"); chart.y2Title = L("cur_w"); chart.y3Title = L("cur_a")
+    if !chart.series.isEmpty { showNow() }
   }
   gExpl.stringValue = chart.series.isEmpty ? "" : L(it.0 == "day" ? "cur_x_day" : "cur_x_bat")
   if chart.series.isEmpty { chart.message = L("cur_none") }; chart.needsDisplay = true
@@ -1839,6 +1868,7 @@ func tick() {
       if !alarmAck && Date() >= snoozeUntil { alarmShow(e) } else if aform.isVisible { aSmall.stringValue = L("alarm_small", hhmm(e.Cut), Fmt(e.Min)) }
     } else { alarmAck = false; if aform.isVisible { alarmHide() } }
   }
+  nowV = e.Ac ? e.V : e.Vs; nowPc = s.Pc; if gform?.isVisible == true { showNow() }
   if getState() != nil || resultText != nil { calStep(s) }
   holdAwake(); detLayout()
 }
